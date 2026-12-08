@@ -247,8 +247,15 @@ export function SourceField({ field, value, saved, fact, onChange, labels, refre
   switch (field.type) {
     case 'switch': return <SwitchRow label={label} hint={hint} checked={value === true} onChange={onChange} />
     case 'select': return <Field label={label} hint={hint}>
-      <SegmentedControl className="dt-segmented dt-field-segmented" label={label} value={String(value ?? field.options[0]!.value)}
-        options={field.options.map(option => ({ value: option.value, label: localized(t, option.label) }))} onChange={onChange} />
+      {/* A segmented control only suits a few options: a long list (such as the Lone environment) would squeeze
+          every button into one narrow row. Such a field reads much better as a native select. */}
+      {field.options.length > 4
+        ? <select className="dt-select" aria-label={label} value={String(value ?? field.options[0]!.value)}
+          onChange={event => onChange(event.target.value)}>
+          {field.options.map(option => <option key={option.value} value={option.value}>{localized(t, option.label)}</option>)}
+        </select>
+        : <SegmentedControl className="dt-segmented dt-field-segmented" label={label} value={String(value ?? field.options[0]!.value)}
+          options={field.options.map(option => ({ value: option.value, label: localized(t, option.label) }))} onChange={onChange} />}
     </Field>
     case 'number': return <Field label={label} hint={hint}>
       <Input type="number" min={field.min} max={field.max} required value={String(value ?? '')}
