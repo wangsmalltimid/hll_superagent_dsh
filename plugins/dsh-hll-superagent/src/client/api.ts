@@ -111,7 +111,7 @@ export type ChoiceOption = ApiResponse<'GET sources/:id/choices/:name'>['items']
  * The field keeps free text, so this read failing only leaves the dropdown without suggestions.
  */
 export async function choiceOptions(call: Call, source: string, provider: string, query: string,
-  context: { enabled: boolean; config: Record<string, unknown> }): Promise<ChoiceOption[]> {
+  context: { enabled: boolean; config: Record<string, unknown>; row?: Record<string, unknown> }): Promise<ChoiceOption[]> {
   const { items } = await call('GET sources/:id/choices/:name',
     { id: source, name: provider, query: { ...query.trim() ? { q: query } : {}, context: JSON.stringify(context) } })
   return items

@@ -1,6 +1,7 @@
 /**
- * The suggestions of the Source settings' searchable dropdowns: the CLI reads of GitLab projects and Lone services,
- * the static platform and Apollo names, and the fields the Source kinds wire to them.
+ * The suggestions of the Source settings' searchable dropdowns: the GitLab membership list and the Lone services and
+ * groups read through their CLIs, the static platform names, the namespaces the configuration already names, and the
+ * fields the Source kinds wire to them.
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Deployment } from '../src/deployment.ts'
@@ -13,6 +14,7 @@ import { LONE_ENVS, loneKind } from '../src/sources/platform/lone/kind.ts'
 import { monitorKind } from '../src/sources/platform/monitor/kind.ts'
 import { testChatDeployment, testDeployment, testGitlabDeployment } from './fixtures/deployment.ts'
 
+const SERVICE = 'bfe-pricing-simulate-svc'
 interface Runs { program: string; args: string[] }
 /** A `Commands` stand-in: `run` answers from `answer`, and every call is recorded. */
 function commandsOf(answer: (program: string, args: string[]) => unknown): { commands: Commands; runs: Runs[] } {
@@ -37,39 +39,72 @@ function contextOf(commands: Commands, configs: Record<string, Record<string, un
     deployment,
   } as unknown as SourceContext
 }
+const values = (items: { value: string }[]): string[] => items.map(item => item.value)
+const plain = (list: readonly string[]) => list.map(value => ({ value, label: value }))
 
 beforeEach(() => { clearChoicesCache() })
 
 describe('static suggestions', () => {
-  it('offers the Lone environments, the Monitor ones, and Apollo\'s usual clusters and namespaces without a CLI', async () => {
-    expect(await loneEnvs()).toEqual(LONE_ENVS.map(value => ({ value, label: value })))
-    expect(await monitorEnvs()).toEqual(['cn-stg', 'cn-pre', 'cn-prd'].map(value => ({ value, label: value })))
-    expect(await apolloClusters()).toEqual(['default', 'zone-1', 'zone-2'].map(value => ({ value, label: value })))
-    expect(await apolloNamespaces()).toEqual([{ value: 'application', label: 'application' }])
+  it('offers the Lone and Monitor environments without a CLI, and the usual clusters and default namespace without a read', async () => {
+    expect(await loneEnvs()).toEqual(plain(LONE_ENVS))
+    expect(await monitorEnvs()).toEqual(plain(['cn-stg', 'cn-pre', 'cn-prd']))
+    const { commands, runs } = commandsOf(() => { throw new Error('no read expected') })
+    const ctx = contextOf(commands)
+    // Without a row service there is no group list to read, so only the usual clusters are suggested.
+    expect(await apolloClusters('', {}, ctx)).toEqual(plain(['default', 'zone-1', 'zone-2']))
+    expect(await apolloNamespaces('', {}, ctx)).toEqual(plain(['application']))
+    expect(runs).toEqual([])
   })
 })
 
 describe('the GitLab projects', () => {
-  it('reads the projects of the agent\'s account through glab api, one option per path', async () => {
-    const { commands, runs } = commandsOf(() => [
-      { id: 1, path_with_namespace: 'group-biz-platform/bfe-pricing-ai-svc' },
-      // The instance may list a project twice; the dropdown takes it once.
-      { id: 2, path_with_namespace: 'group-biz-platform/bfe-pricing-ai-svc' },
-      { id: 3, name: 'No path at all' },
-    ])
-    const items = await gitlabProjects('pricing', { cli: '/opt/bin/glab-agent' }, contextOf(commands, {}, testGitlabDeployment()))
-    expect(items).toEqual([{ value: 'group-biz-platform/bfe-pricing-ai-svc', label: 'group-biz-platform/bfe-pricing-ai-svc' }])
-    expect(runs).toEqual([{ program: '/opt/bin/glab-agent',
-      args: ['api', 'projects?membership=true&search=pricing&per_page=20&order_by=last_activity_at'] }])
+  const projects = [
+    { value: 'group-biz-platform/bfe-pricing-ai-svc', name: '计价AI服务' },
+    ...Array.from({ length: 120 }, (_, index) => ({ value: `group-other/other-${index}-svc`, name: `其它服务 ${index}` })),
+  ]
+  const pageOf = (args: string[]): number => Number(/[?&]page=(\d+)/.exec(args[1] ?? '')?.[1] ?? 1)
+  /** One page of the fake membership list, as `glab api projects?…page=N` prints it. */
+  const page = (args: string[]): { path_with_namespace: string; name: string }[] => {
+    const start = (pageOf(args) - 1) * 100
+    return projects.slice(start, start + 100).map(item => ({ path_with_namespace: item.value, name: item.name }))
+  }
+
+  it('reads every membership page once, then filters locally by path or name and keeps free text usable', async () => {
+    const { commands, runs } = commandsOf((_program, args) => page(args))
+    const ctx = contextOf(commands, {}, testGitlabDeployment())
+    const config = { cli: '/opt/bin/glab-agent' }
+    // The instance's own search misses a full namespace/project path; the local filter matches it.
+    expect(await gitlabProjects('group-biz-platform/bfe-pricing-ai-svc', config, ctx))
+      .toEqual([{ value: 'group-biz-platform/bfe-pricing-ai-svc', label: 'group-biz-platform/bfe-pricing-ai-svc' }])
+    // A fragment and a project display name match too.
+    expect(values(await gitlabProjects('bfe-pricing', config, ctx))).toContain('group-biz-platform/bfe-pricing-ai-svc')
+    expect(values(await gitlabProjects('计价AI', config, ctx))).toEqual(['group-biz-platform/bfe-pricing-ai-svc'])
+    // An empty query shows the first few of the whole membership.
+    expect(await gitlabProjects('', config, ctx)).toHaveLength(50)
+    expect(runs.map(run => run.args[1])).toEqual(['projects?membership=true&per_page=100&page=1',
+      'projects?membership=true&per_page=100&page=2'])
+    expect(runs[0]!.program).toBe('/opt/bin/glab-agent')
+    // Every typed query above came from the same remembered membership list.
+    expect(runs).toHaveLength(2)
+  })
+
+  it('stops after five pages of projects', async () => {
+    const many = Array.from({ length: 600 }, (_, index) => ({ value: `group/many-${index}-svc`, name: `Many ${index}` }))
+    const { commands, runs } = commandsOf((_program, args) => {
+      const start = (pageOf(args) - 1) * 100
+      return many.slice(start, start + 100).map(item => ({ path_with_namespace: item.value, name: item.name }))
+    })
+    expect(await gitlabProjects('many-450', {}, contextOf(commands))).toEqual([{ value: 'group/many-450-svc', label: 'group/many-450-svc' }])
+    expect(runs).toHaveLength(5)
   })
 
   it('falls back to the deployment\'s GitLab CLI, then to glab, and suggests nothing when the instance refuses the read', async () => {
     const deployed = commandsOf(() => [])
-    await gitlabProjects('first', {}, contextOf(deployed.commands, {}, testGitlabDeployment()))
+    expect(await gitlabProjects('first', {}, contextOf(deployed.commands, {}, testGitlabDeployment()))).toEqual([])
     expect(deployed.runs[0]!.program).toBe('/bin/false')
-    const plain = commandsOf(() => [])
-    await gitlabProjects('second', {}, contextOf(plain.commands))
-    expect(plain.runs[0]!.program).toBe('glab')
+    const fallback = commandsOf(() => [])
+    expect(await gitlabProjects('second', {}, contextOf(fallback.commands))).toEqual([])
+    expect(fallback.runs[0]!.program).toBe('glab')
     const failing = commandsOf(() => new Error('glab: HTTP 401 Unauthorized'))
     expect(await gitlabProjects('third', {}, contextOf(failing.commands))).toEqual([])
   })
@@ -114,6 +149,76 @@ describe('the Lone services', () => {
     expect(runs).toHaveLength(1)
     await appids('bfe', { env: 'sg-prd' }, ctx)
     expect(runs).toHaveLength(2)
+  })
+})
+
+describe('the Apollo clusters', () => {
+  /** `lone-cli group list` as the instance prints it: swim lanes, then gray releases; one sample is abbreviated. */
+  const groups = { data: { group_list: [
+    { c_name: '默认分组', e_name: 'k8s-default', name: '泳道一(zone-1)', hll_zone: 'zone-1', release_version: 'default' },
+    { c_name: '泳道二', e_name: 'zone-2', name: '泳道二(zone-2)-未开启多泳道逻辑', hll_zone: 'zone-2', release_version: '' },
+    { c_name: 'k8s灰度计划', e_name: 'v61890', name: 'v61890', hll_zone: 'zone-1', release_version: 'v61890' },
+    { c_name: 'k8s灰度计划', e_name: 'v78266', name: 'v78266', hll_zone: 'zone-1', release_version: 'v78266' },
+  ], rel_type: 'k8s' }, ok: true }
+
+  it('reads the row service\'s groups into the default, its swim lanes and its gray release versions', async () => {
+    const { commands, runs } = commandsOf(() => groups)
+    const ctx = contextOf(commands, { lone: { cli: '/opt/bin/lone-cli' } })
+    const items = await apolloClusters('', { env: 'cn-prd', cli: 'lone-cli', services: [] }, ctx, { appid: SERVICE })
+    expect(values(items)).toEqual(['default', 'zone-1', 'zone-2', 'v61890', 'v78266'])
+    // The label names the group in Chinese where the platform has one, and is the value otherwise.
+    expect(items.find(item => item.value === 'zone-1')!.label).toBe('zone-1 (泳道一)')
+    expect(items.find(item => item.value === 'zone-2')!.label).toBe('zone-2 (泳道二-未开启多泳道逻辑)')
+    expect(items.find(item => item.value === 'v61890')!.label).toBe('v61890 (k8s灰度计划)')
+    expect(items.filter(item => item.value === 'default')).toEqual([{ value: 'default', label: 'default' }])
+    // The row names the service: the group list is read for it in the draft's Lone environment.
+    expect(runs).toEqual([{ program: 'lone-cli', args: ['group', 'list', '--appid', SERVICE, '-e', 'cn-prd', '-f', 'json'] }])
+    // Typing filters both values and labels; the same remembered list answers every query.
+    expect(values(await apolloClusters('v61', { env: 'cn-prd', cli: 'lone-cli', services: [] }, ctx, { appid: SERVICE }))).toEqual(['v61890'])
+    expect(values(await apolloClusters('灰度', { env: 'cn-prd', cli: 'lone-cli', services: [] }, ctx, { appid: SERVICE })))
+      .toEqual(['v61890', 'v78266'])
+    expect(runs).toHaveLength(1)
+  })
+
+  it('falls back to the usual clusters when the group list fails, and suggests only the default when it names no group', async () => {
+    // Without a row service there is no group list to read at all.
+    expect(await apolloClusters('', { env: 'cn-prd' }, contextOf(commandsOf(() => { throw new Error('no read') }).commands)))
+      .toEqual(plain(['default', 'zone-1', 'zone-2']))
+    const failing = commandsOf(() => new Error('lone-cli: command not found'))
+    const failed = contextOf(failing.commands)
+    expect(await apolloClusters('', { env: 'cn-prd' }, failed, { appid: 'svc-failing' })).toEqual(plain(['default', 'zone-1', 'zone-2']))
+    // The fallback is filtered by the typed text too.
+    expect(values(await apolloClusters('zone', { env: 'cn-prd' }, failed, { appid: 'svc-failing' }))).toEqual(['zone-1', 'zone-2'])
+    // A group list that says nothing adds nothing beside the default.
+    const empty = commandsOf(() => ({ data: { group_list: [] } }))
+    expect(await apolloClusters('', { env: 'cn-prd' }, contextOf(empty.commands), { appid: 'svc-empty' })).toEqual(plain(['default']))
+  })
+
+  it('reuses a group list for the same service and environment, and reads another service again', async () => {
+    const { commands, runs } = commandsOf(() => groups)
+    const ctx = contextOf(commands)
+    await apolloClusters('', { env: 'cn-prd' }, ctx, { appid: SERVICE })
+    await apolloClusters('', { env: 'cn-prd' }, ctx, { appid: SERVICE })
+    expect(runs).toHaveLength(1)
+    await apolloClusters('', { env: 'cn-prd' }, ctx, { appid: 'bfe-pricing-calc-svc' })
+    expect(runs).toHaveLength(2)
+  })
+})
+
+describe('the Apollo namespaces', () => {
+  it('offers the default plus the namespaces the configuration names and this row\'s draft, filtered by text', async () => {
+    const ctx = contextOf(commandsOf(() => []).commands)
+    const config = { apollo: [
+      { appid: SERVICE, cluster: 'default', namespace: 'application' },
+      { appid: SERVICE, cluster: 'zone-1', namespace: 'pricing-ns' },
+      { appid: SERVICE, cluster: 'zone-2', namespace: 'pricing-ns' },
+    ] }
+    expect(await apolloNamespaces('', config, ctx, { namespace: 'typed-ns' }))
+      .toEqual(plain(['application', 'pricing-ns', 'typed-ns']))
+    expect(values(await apolloNamespaces('pricing', config, ctx))).toEqual(['pricing-ns'])
+    expect(values(await apolloNamespaces('typed', config, ctx, { namespace: 'typed-ns' }))).toEqual(['typed-ns'])
+    // A draft that does not parse yet is read defensively.
+    expect(await apolloNamespaces('', { apollo: 'not rows' }, ctx)).toEqual(plain(['application']))
   })
 })
 

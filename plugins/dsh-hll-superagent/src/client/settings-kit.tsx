@@ -68,8 +68,11 @@ function SwitchRow({ label, hint, checked,
       label={label} />
   </div>
 }
-/** What a `combo` field needs besides its spec: the Source it belongs to and the draft configuration its provider may read. */
-export interface ComboScope { source: string; enabled: boolean; config: Record<string, unknown> }
+/**
+ * What a `combo` field needs besides its spec: the Source it belongs to, the draft configuration its provider may read,
+ * and, inside a `rows` column, that row's own draft (which names the service a suggestion belongs to).
+ */
+export interface ComboScope { source: string; enabled: boolean; config: Record<string, unknown>; row?: Record<string, unknown> | undefined }
 /** How long typing waits before the dropdown asks the host for suggestions. */
 const COMBO_DEBOUNCE_MS = 250
 /**
@@ -93,7 +96,8 @@ function ComboField({ id, field, value, scope, ariaLabel, pattern, onChange }: {
   const enabled = scope?.enabled ?? false
   const query = value
   // The draft by value, so a parent re-render alone does not ask the host again.
-  const context = scope ? JSON.stringify({ enabled: scope.enabled, config: scope.config }) : ''
+  const context = scope ? JSON.stringify({ enabled: scope.enabled, config: scope.config, ...scope.row ? { row: scope.row } : {} }) : ''
+  const row = scope?.row
   const search = query.trim().toLowerCase()
   const shown = search ? items.filter(item => item.value.toLowerCase().includes(search) || item.label.toLowerCase().includes(search)) : items
   // The list may shrink under the highlighted index while a new answer is on its way; Enter takes the nearest option.
@@ -103,7 +107,7 @@ function ComboField({ id, field, value, scope, ariaLabel, pattern, onChange }: {
     let cancelled = false
     setLoading(true)
     const timer = setTimeout(() => {
-      void choiceOptions(call, source, provider, query, { enabled, config: scope.config }).then(next => {
+      void choiceOptions(call, source, provider, query, { enabled, config: scope.config, ...row ? { row } : {} }).then(next => {
         if (cancelled) return
         setItems(next); setLoading(false); setActive(next.length ? 0 : -1)
       }, () => {
@@ -288,7 +292,8 @@ function RowsField({ field, value, saved, onChange, labels, refreshLabels, combo
       </select>
     }
     if (column.type === 'combo') {
-      return <ComboField key={column.key} field={column} value={row[column.key] ?? ''} scope={combo}
+      // A rows suggestion may depend on the row itself, such as the service whose groups a cluster comes from.
+      return <ComboField key={column.key} field={column} value={row[column.key] ?? ''} scope={combo ? { ...combo, row } : undefined}
         ariaLabel={localized(t, column.label)} onChange={change} />
     }
     return <Input key={column.key} className={column.optional ? undefined : 'dt-mono'} aria-label={localized(t, column.label)}

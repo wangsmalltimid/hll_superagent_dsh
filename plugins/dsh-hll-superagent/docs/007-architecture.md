@@ -363,7 +363,7 @@ Some generic modules still refer directly to a Source:
 | `src/sources/kind.ts` | The `SourceKind` protocol: its configuration fields, among them a searchable `combo` field whose suggestions come from a named `ChoiceProvider` |
 | `src/sources/registry.ts` | `SourceRegistry` |
 | `src/sources/host.ts` | `SourceHost`, `SourceContext`, `Health`, `health` and the fixed health texts |
-| `src/sources/choices.ts` | The suggestions of the Sources' searchable dropdowns (`combo` fields), as `ChoiceProvider`s: the GitLab projects and Lone appids read through their CLIs with a short timeout and a 30 s cache, and the static Lone environments, Monitor environments, Apollo clusters and Apollo namespaces |
+| `src/sources/choices.ts` | The suggestions of the Sources' searchable dropdowns (`combo` fields), as `ChoiceProvider`s: the GitLab account's member projects read page by page and filtered here (cached 5 minutes), the Lone appids (cached 30 s) and a service's Apollo clusters from `lone-cli group list` (cached 60 s, falling back to the usual names), all through a short timeout; the static Lone and Monitor environments; and the Apollo namespaces, which are the default plus the namespaces the configuration names |
 | `src/sources/poll.ts` | What the Sources' polling shares: `POLL_HORIZON_MS`, `polled`, `cursorAt`, `pollFailure`, and `pollThreads`, which keeps a failure on its Thread as `pollError` |
 | `src/sources/pulls.ts` | The pull request interface of the code host a deployment works on (`PullHost`: read and bind a pull request, and the chat notices of its end), and which pull requests a Ticket follows, from the Threads of either code host (`pullNumbers`, `pullOf`) |
 | `src/sources/github.ts` | The GitHub kind and plugin entry, exported as `./github-watch`: a poll round of notifications, the pull requests of open Tickets with their CI, and subscribed Threads |
@@ -423,7 +423,7 @@ Some generic modules still refer directly to a Source:
 | `tests/stage.spec.ts` | The Ticket stages, row by row |
 | `tests/policy.spec.ts` | Source scope, the gate, the admission table, Mandate revalidation, the Policy version, settings migrations and assessment outcomes |
 | `tests/registry.spec.ts` | `SourceRegistry`: instances, validation, Policy parts, Channels and Thread context |
-| `tests/choices.spec.ts` | The suggestions of the Sources' searchable dropdowns: the GitLab project and Lone appid reads with their fallbacks and failures, the static platform and Apollo names, the providers each kind wires, and their short cache |
+| `tests/choices.spec.ts` | The suggestions of the Sources' searchable dropdowns: the paged GitLab membership and its local filtering, the Lone appid and Apollo group-list reads with their fallbacks and failures, the merged Apollo namespaces, the providers each kind wires, and their caches |
 | `tests/sources.spec.ts` | The Feishu and GitHub Sources on a `SourceContext`: translation, polls and read positions, the pull request rules, health |
 | `tests/pulls.spec.ts` | The pull requests a Ticket follows, read from the Thread keys of either code host |
 | `tests/github-unchanged.spec.ts` | What a GitHub deployment assembles, with and without Feishu, against what the upstream prototype assembled before the GitLab Source: the prompts of both roles, the skills, the resolved deployment with the git configuration and shims written for it, and what `status` prints; `fixtures/github-prompts.json` holds the values measured at commit 6337fc8, which a failing test never changes |

@@ -12,10 +12,12 @@ interface FieldBase { key: string; label: Localized; hint?: Localized; advanced?
 /** One suggestion a `combo` field's provider returns; the value is what choosing it writes. */
 export interface ChoiceOption { value: string; label: string }
 /**
- * Suggests the values a `combo` field offers for `query`, reading the field's draft `config` and the kind's context
- * (such as its commands and deployment). A missing CLI only leaves the list empty, so a provider returns `[]` rather than throwing.
+ * Suggests the values a `combo` field offers for `query`, reading the field's draft `config`, the kind's context (such as
+ * its commands and deployment) and, in a `rows` column, that row's own draft `row` (which names the service a suggestion
+ * belongs to). A missing CLI only leaves the list empty, so a provider returns `[]` rather than throwing.
  */
-export type ChoiceProvider = (query: string, config: Record<string, unknown>, ctx: SourceContext) => Promise<ChoiceOption[]>
+export type ChoiceProvider = (query: string, config: Record<string, unknown>, ctx: SourceContext,
+  row?: Record<string, unknown>) => Promise<ChoiceOption[]>
 /**
  * Configuration field specification; `rows` edits a list of records keyed by its first column, `choose` picks from
  * resolved source labels, `combo` suggests values from a named provider while still taking free text, and `fact`

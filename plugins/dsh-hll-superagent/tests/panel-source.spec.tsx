@@ -343,4 +343,7 @@ it('suggests values from a combo field\'s provider, filters them by the typed te
   await act(async () => { rowsInput.focus() })
   await wait()
   expect(card().querySelectorAll('.dt-rows-item .dt-combo-menu .dt-combo-option')).toHaveLength(2)
+  // A rows suggestion is asked with the row itself, so a provider can read the service the row names.
+  const rowsAsk = server.requests.filter(request => request.path.includes('sources/combo/choices/names')).at(-1)!
+  expect(decodeURIComponent(rowsAsk.path)).toContain('"row":{"appid":""}')
 })

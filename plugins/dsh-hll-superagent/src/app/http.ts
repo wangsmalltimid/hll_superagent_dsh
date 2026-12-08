@@ -154,26 +154,28 @@ const SettingsBlockSchema = z.union([z.enum(['policy', 'eval', 'executor']), Sou
 const SaveRequest = z.object({ value: z.unknown(), revision: z.number().int().nonnegative() })
 /** Longest search a `combo` field may ask with, and longest draft context it may send; both are read from the panel. */
 const CHOICE_QUERY_MAX = 200
-const CHOICE_CONTEXT_MAX = 16 * 1024
+const CHOICE_CONTEXT_MAX = 4 * 1024
 /**
- * The configuration a `combo` field's provider reads: the panel's unsaved draft included in its request context,
- * or the Source's saved configuration when the request carries none.
+ * What a `combo` field's provider reads: the panel's unsaved draft included in its request context, or the Source's saved
+ * configuration when the request carries none, and, inside a `rows` column, that row's own draft.
  */
-function choiceConfig(runtime: HttpHost, id: string, kind: { schema: z.ZodType<Record<string, unknown>> },
-  raw: string | undefined): Record<string, unknown> {
+function choiceContext(runtime: HttpHost, id: string, kind: { schema: z.ZodType<Record<string, unknown>> },
+  raw: string | undefined): { config: Record<string, unknown>; row?: Record<string, unknown> } {
   const saved = runtime.sources.instance(id)?.config ?? {}
-  if (raw === undefined) return saved
+  if (raw === undefined) return { config: saved }
   if (raw.length > CHOICE_CONTEXT_MAX) throw new RouteError(400, `The context exceeds ${CHOICE_CONTEXT_MAX} bytes`)
   let context: unknown
   try { context = JSON.parse(raw) } catch { throw new RouteError(400, 'The context is not JSON') }
   if (!context || typeof context !== 'object' || Array.isArray(context)) throw new RouteError(400, 'The context is not an object')
-  const { enabled, config } = context as { enabled?: unknown; config?: unknown }
+  const { enabled, config, row } = context as { enabled?: unknown; config?: unknown; row?: unknown }
   if (enabled !== undefined && typeof enabled !== 'boolean') throw new RouteError(400, 'The context enabled flag is not a boolean')
-  if (config === undefined) return saved
-  if (!config || typeof config !== 'object' || Array.isArray(config)) throw new RouteError(400, 'The context config is not an object')
+  if (row !== undefined && (!row || typeof row !== 'object' || Array.isArray(row))) throw new RouteError(400, 'The context row is not an object')
+  const selected = config === undefined ? saved : config
+  if (!selected || typeof selected !== 'object' || Array.isArray(selected)) throw new RouteError(400, 'The context config is not an object')
   // A draft that does not validate yet still names the environment or CLI a provider reads, so it is passed on as typed.
-  const parsed = kind.schema.safeParse(config)
-  return (parsed.success ? parsed.data : config) as Record<string, unknown>
+  const parsed = kind.schema.safeParse(selected)
+  return { config: (parsed.success ? parsed.data : selected) as Record<string, unknown>,
+    ...row ? { row: row as Record<string, unknown> } : {} }
 }
 
 function routes(runtime: HttpHost): Routes {
@@ -195,9 +197,9 @@ function routes(runtime: HttpHost): Routes {
       if (!provider) throw new RouteError(404, 'Choice provider not found')
       const q = query.q ?? ''
       if (q.length > CHOICE_QUERY_MAX) throw new RouteError(400, `The query exceeds ${CHOICE_QUERY_MAX} characters`)
-      const config = choiceConfig(runtime, params.id, kind, query.context)
+      const { config, row } = choiceContext(runtime, params.id, kind, query.context)
       // A missing or slow CLI leaves the dropdown without suggestions; its failure is not an HTTP error.
-      const items = await provider(q, config, runtime.context(kind)).catch(() => [])
+      const items = await provider(q, config, runtime.context(kind), row).catch(() => [])
       return { items }
     },
     'GET threads': ({ query }) => {
