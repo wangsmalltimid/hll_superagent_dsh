@@ -14,6 +14,7 @@ import { health, sourceContext, type SourceContext } from './host.ts'
 import type { Localized, SourceKind } from './kind.ts'
 import { cursorAt, pause, POLL_HORIZON_MS, pollFailure, pollThreads as pollEach } from './poll.ts'
 import { pullNumbers } from './pulls.ts'
+import { gitlabProjects } from './choices.ts'
 
 const GitlabConfigSchema = GitlabAccountsSchema.extend({ pollSeconds: z.number().int().min(60).max(3600).default(60),
   failuresBeforeError: z.number().int().min(1).max(20).default(3),
@@ -37,8 +38,10 @@ export const gitlabKind: SourceKind<GitlabConfig> = {
   title: { zh: 'GitLab', en: 'GitLab' },
   description: { zh: '智能体在自托管 GitLab 上的账号；接收项目里发给它的待办、已订阅 Issue 与合并请求的讨论、默认分支的流水线变化和合并请求的合并关闭。', en: 'The agent\'s account on a self-hosted GitLab; receives the Todos sent to it in the project, discussion on subscribed Issues and merge requests, pipeline changes of the default branch, and merge request merge or close.' },
   schema: GitlabConfigSchema,
+  // The project search suggests the projects the agent's account is a member of; any path it types is kept.
+  choices: { 'gitlab-projects': gitlabProjects },
   fields: [
-    { key: 'project', type: 'text', pattern: '[A-Za-z0-9_.\\-]+(/[A-Za-z0-9_.\\-]+)+', label: { zh: '监听的项目', en: 'Project' },
+    { key: 'project', type: 'combo', choices: 'gitlab-projects', pattern: '[A-Za-z0-9_.\\-]+(/[A-Za-z0-9_.\\-]+)+', label: { zh: '监听的项目', en: 'Project' },
       hint: { zh: '写作 namespace/project（可以有子组）。这个来源接收这个项目的待办和讨论；保存时检查智能体账号能否推送到它，然后重启 dsh-hll-superagent。一个部署只处理一个仓库，不能同时设置 GitHub 来源。', en: 'Written namespace/project, with any subgroups. This Source receives the project\'s Todos and discussion; saving checks that the agent account can push to it, then restarts dsh-hll-superagent. An installation works on one repository, so the GitHub Source cannot be set as well.' } },
     { key: 'cli', type: 'text', label: { zh: '智能体的 GitLab CLI', en: 'Agent GitLab CLI' },
       hint: { zh: '命令名或绝对路径，通常是用 GLAB_CONFIG_DIR 登录智能体账号的 glab 包装脚本。智能体以它登录的账号行事，执行器以 glab 调用它，而且只用 glab api。保存时检查它登录的账号能否推送到项目，然后重启 dsh-hll-superagent。', en: 'A command name or absolute path, usually a glab wrapper signed in to the agent account through GLAB_CONFIG_DIR. The agent acts as the account it is signed in to, and the Executor calls it as glab, only as glab api. Saving checks that this account can push to the project, then restarts dsh-hll-superagent.' } },

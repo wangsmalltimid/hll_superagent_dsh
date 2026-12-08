@@ -344,7 +344,7 @@ Some generic modules still refer directly to a Source:
 | `src/app/tools/tool.ts` | The `Tool` type, `readTool`, the `hll_orchestrator_read` of both roles, and `AcknowledgementSchema` |
 | `src/app/tools/main.ts` | The main Session's tools |
 | `src/app/tools/executor.ts` | An Executor Session's tools |
-| `src/app/http.ts` | The `/hll-superagent/api` routes: the same-origin check, request limits and one status per kind of failure |
+| `src/app/http.ts` | The `/hll-superagent/api` routes: the same-origin check, request limits and one status per kind of failure; `GET sources/:id/choices/:name` answers a `combo` field's suggestions from its kind's provider and the panel's draft context |
 | `src/app/api.ts` | `Api`, every route with its parameters, query, body and response, and the filters of the lists; it imports only types, so the panel bundles it |
 | `src/app/views/text.ts` | The two forms of a view's text: `preview`, plain text on one line, and `markdown` without HTML; `plain` and `readable` |
 | `src/app/views/records.ts` | The rows the views share: Triggers, Tickets, Threads, Decisions and Channel links, and `ownersOf`, the owners of follow-ups as one request reads them |
@@ -360,9 +360,10 @@ Some generic modules still refer directly to a Source:
 | `src/infra/paths.ts` | The package's root, where packaged files are |
 | `src/infra/text.ts` | Word counts and the chat message limit, `fill` and `sameName` |
 | `src/infra/health.ts` | The `HealthBoard`, every part's health entry, each claimed by its one writer |
-| `src/sources/kind.ts` | The `SourceKind` protocol |
+| `src/sources/kind.ts` | The `SourceKind` protocol: its configuration fields, among them a searchable `combo` field whose suggestions come from a named `ChoiceProvider` |
 | `src/sources/registry.ts` | `SourceRegistry` |
 | `src/sources/host.ts` | `SourceHost`, `SourceContext`, `Health`, `health` and the fixed health texts |
+| `src/sources/choices.ts` | The suggestions of the Sources' searchable dropdowns (`combo` fields), as `ChoiceProvider`s: the GitLab projects and Lone appids read through their CLIs with a short timeout and a 30 s cache, and the static Lone environments, Monitor environments, Apollo clusters and Apollo namespaces |
 | `src/sources/poll.ts` | What the Sources' polling shares: `POLL_HORIZON_MS`, `polled`, `cursorAt`, `pollFailure`, and `pollThreads`, which keeps a failure on its Thread as `pollError` |
 | `src/sources/pulls.ts` | The pull request interface of the code host a deployment works on (`PullHost`: read and bind a pull request, and the chat notices of its end), and which pull requests a Ticket follows, from the Threads of either code host (`pullNumbers`, `pullOf`) |
 | `src/sources/github.ts` | The GitHub kind and plugin entry, exported as `./github-watch`: a poll round of notifications, the pull requests of open Tickets with their CI, and subscribed Threads |
@@ -422,6 +423,7 @@ Some generic modules still refer directly to a Source:
 | `tests/stage.spec.ts` | The Ticket stages, row by row |
 | `tests/policy.spec.ts` | Source scope, the gate, the admission table, Mandate revalidation, the Policy version, settings migrations and assessment outcomes |
 | `tests/registry.spec.ts` | `SourceRegistry`: instances, validation, Policy parts, Channels and Thread context |
+| `tests/choices.spec.ts` | The suggestions of the Sources' searchable dropdowns: the GitLab project and Lone appid reads with their fallbacks and failures, the static platform and Apollo names, the providers each kind wires, and their short cache |
 | `tests/sources.spec.ts` | The Feishu and GitHub Sources on a `SourceContext`: translation, polls and read positions, the pull request rules, health |
 | `tests/pulls.spec.ts` | The pull requests a Ticket follows, read from the Thread keys of either code host |
 | `tests/github-unchanged.spec.ts` | What a GitHub deployment assembles, with and without Feishu, against what the upstream prototype assembled before the GitLab Source: the prompts of both roles, the skills, the resolved deployment with the git configuration and shims written for it, and what `status` prints; `fixtures/github-prompts.json` holds the values measured at commit 6337fc8, which a failing test never changes |

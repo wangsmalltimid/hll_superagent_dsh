@@ -1,11 +1,10 @@
 /** The Lone source kind: release, Apollo and build events of the services an operator names, read through `lone-cli`. */
 import { z } from 'zod'
+import { apolloClusters, apolloNamespaces, appids, LONE_ENVS, loneEnvs } from '../../choices.ts'
 import type { Localized, SourceKind } from '../../kind.ts'
 
-/** The environments `lone-cli -e` accepts. */
-export const LONE_ENVS = ['cn-stg', 'cn-pre', 'cn-prd', 'sg-stg', 'sg-pre', 'sg-prd', 'ud-prd', 'br-prd', 'de-prd', 'us-prd',
-  'xl-stg', 'xl-pre', 'xl-prd', 'dev-stg'] as const
-const APPID = '[A-Za-z0-9._\\-]+'
+/** The environments `lone-cli -e` accepts; the same list `src/sources/choices.ts` suggests. */
+export { LONE_ENVS } from '../../choices.ts'
 const ServiceSchema = z.object({ appid: z.string().trim().min(1), relType: z.enum(['1', '2']).default('2') }).strict()
 const ApolloSchema = z.object({ appid: z.string().trim().min(1), namespace: z.string().trim().min(1).default('application'),
   cluster: z.string().trim().min(1).default('default') }).strict()
@@ -52,24 +51,25 @@ export const loneKind: SourceKind<LoneConfig> = {
     en: 'Polls the Lone platform read-only through lone-cli: a release that succeeded or failed (swim lanes included), an Apollo namespace that changed, and a new build artifact. What arrives are platform events, not a person\'s messages.',
   },
   schema: LoneConfigSchema,
+  // The environment and service suggestions come from `lone-cli`; Apollo's static lists are its usual names, and any typed value is kept.
+  choices: { 'lone-envs': loneEnvs, appids, 'apollo-clusters': apolloClusters, 'apollo-namespaces': apolloNamespaces },
   fields: [
     { key: 'cli', type: 'text', label: { zh: 'Lone CLI', en: 'Lone CLI' },
       hint: { zh: '命令名或绝对路径，通常是 lone-cli。来源和执行器都用它查询平台，只读。', en: 'A command name or absolute path, usually lone-cli. Both the Source and the Executor query the platform with it, read-only.' } },
-    { key: 'env', type: 'select', label: { zh: 'Lone 环境', en: 'Lone environment' },
-      options: LONE_ENVS.map(value => ({ value, label: { zh: value, en: value } })),
+    { key: 'env', type: 'combo', choices: 'lone-envs', label: { zh: 'Lone 环境', en: 'Lone environment' },
       hint: { zh: 'lone-cli -e 的环境标识。', en: 'The environment lone-cli -e reads.' } },
     { key: 'services', type: 'rows', label: { zh: '发布服务', en: 'Release services' },
       hint: { zh: '服务名和发布方式。发布事件和构建产物都按这份列表查询；列表为空时这两项没有可读的内容。', en: 'Service names and release types. Both release events and build artifacts are read for this list; with an empty list neither has anything to read.' },
       columns: [
-        { key: 'appid', type: 'text', label: { zh: '服务名', en: 'App ID' }, pattern: APPID },
+        { key: 'appid', type: 'combo', choices: 'appids', label: { zh: '服务名', en: 'App ID' } },
         { key: 'relType', type: 'select', label: { zh: '发布方式', en: 'Release type' },
           options: [{ value: '1', label: { zh: 'ECS', en: 'ECS' } }, { value: '2', label: { zh: 'K8S', en: 'K8S' } }] }] },
     { key: 'apollo', type: 'rows', label: { zh: 'Apollo 配置空间', en: 'Apollo namespaces' },
-      hint: { zh: '服务名、配置空间和分组。配置空间默认 application，分组默认 default；泳道配置把分组写成 zone-1、zone-2。', en: 'Service name, namespace and cluster. The namespace defaults to application and the cluster to default; a swim-lane configuration names its cluster zone-1 or zone-2.' },
+      hint: { zh: '服务名、分组和配置空间。分组默认 default，配置空间默认 application；泳道配置把分组写成 zone-1、zone-2。', en: 'Service name, cluster and namespace. The cluster defaults to default and the namespace to application; a swim-lane configuration names its cluster zone-1 or zone-2.' },
       columns: [
-        { key: 'appid', type: 'text', label: { zh: '服务名', en: 'App ID' }, pattern: APPID },
-        { key: 'namespace', type: 'text', label: { zh: '配置空间', en: 'Namespace' } },
-        { key: 'cluster', type: 'text', label: { zh: '分组', en: 'Cluster' } }] },
+        { key: 'appid', type: 'combo', choices: 'appids', label: { zh: '服务名', en: 'App ID' } },
+        { key: 'cluster', type: 'combo', choices: 'apollo-clusters', label: { zh: '分组', en: 'Cluster' } },
+        { key: 'namespace', type: 'combo', choices: 'apollo-namespaces', label: { zh: '配置空间', en: 'Namespace' } }] },
     { key: 'watchRelease', type: 'switch', label: { zh: '接收发布成功和失败', en: 'Receive releases that succeeded or failed' },
       hint: { zh: '打开后，发布记录变成成功或失败时收到；多泳道发布在事件里写明泳道。从打开的时候开始，不读以前的。', en: 'A release record that turns successful or failed is received, and a swim-lane release names its lane. Starts when switched on; earlier ones are not read.' } },
     { key: 'watchApollo', type: 'switch', label: { zh: '接收 Apollo 配置变更', en: 'Receive Apollo configuration changes' },

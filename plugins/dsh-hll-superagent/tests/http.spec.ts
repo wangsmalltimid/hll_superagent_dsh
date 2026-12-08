@@ -117,3 +117,42 @@ it('lists the project and the agent account of a GitLab deployment the way it do
   expect(await accounts(testGitlabDeployment({ feishu: undefined }))).toStrictEqual({ repository: 'acme/widgets', agent: 'agent.bot', feishu: null })
 })
 
+it('answers a combo field\'s suggestions through its kind with the panel\'s draft, and refuses unknown sources and providers', async () => {
+  const seen: unknown[] = []
+  const kind = {
+    kind: 'probe', fields: [], health: [], schema: z.object({ cli: z.string().default(''), env: z.string().default('') }).strict(),
+    choices: { names: async (q: string, config: Record<string, unknown>, ctx: unknown) => {
+      if (q === 'boom') throw new Error('glab: HTTP 500')
+      seen.push([q, config, ctx])
+      return [{ value: `${q}-one`, label: `${q} one` }]
+    } },
+  }
+  const call = serve({
+    sources: { kind: (id: string) => id === 'probe' ? kind : undefined,
+      instance: (id: string) => id === 'probe' ? { config: { cli: 'saved' } } : undefined },
+    context: () => ({ token: 'ctx' }),
+  })
+  const draft = encodeURIComponent(JSON.stringify({ enabled: true, config: { cli: 'glab-agent' } }))
+  expect(await call('GET', `sources/probe/choices/names?q=pric&context=${draft}`)).toEqual({ status: 200,
+    body: { items: [{ value: 'pric-one', label: 'pric one' }] } })
+  expect(seen).toEqual([['pric', { cli: 'glab-agent', env: '' }, { token: 'ctx' }]])
+  // Without a context, the saved configuration is what a provider reads.
+  expect(await call('GET', 'sources/probe/choices/names')).toEqual({ status: 200, body: { items: [{ value: '-one', label: ' one' }] } })
+  expect(seen[1]).toEqual(['', { cli: 'saved' }, { token: 'ctx' }])
+  // A failing provider only leaves the dropdown empty; its output is no HTTP error.
+  expect(await call('GET', 'sources/probe/choices/names?q=boom')).toEqual({ status: 200, body: { items: [] } })
+  expect(await call('GET', 'sources/missing/choices/names')).toEqual({ status: 404, body: { error: 'Source not found' } })
+  expect(await call('GET', 'sources/probe/choices/nope')).toEqual({ status: 404, body: { error: 'Choice provider not found' } })
+  // The query and the context are bounded, and the context must be a JSON object naming a boolean and a configuration.
+  expect(await call('GET', `sources/probe/choices/names?q=${'x'.repeat(201)}`))
+    .toEqual({ status: 400, body: { error: 'The query exceeds 200 characters' } })
+  expect(await call('GET', `sources/probe/choices/names?context=${'x'.repeat(16 * 1024 + 1)}`))
+    .toEqual({ status: 400, body: { error: `The context exceeds ${16 * 1024} bytes` } })
+  expect(await call('GET', 'sources/probe/choices/names?context=not-json')).toEqual({ status: 400, body: { error: 'The context is not JSON' } })
+  expect(await call('GET', `sources/probe/choices/names?context=${encodeURIComponent('[]')}`))
+    .toEqual({ status: 400, body: { error: 'The context is not an object' } })
+  expect(await call('GET', `sources/probe/choices/names?context=${encodeURIComponent(JSON.stringify({ enabled: 'yes' }))}`))
+    .toEqual({ status: 400, body: { error: 'The context enabled flag is not a boolean' } })
+  expect(await call('GET', `sources/probe/choices/names?context=${encodeURIComponent(JSON.stringify({ config: 'x' }))}`))
+    .toEqual({ status: 400, body: { error: 'The context config is not an object' } })
+})

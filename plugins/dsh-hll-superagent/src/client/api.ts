@@ -104,6 +104,18 @@ export const DECISION_KINDS: Readonly<Record<DecisionFilter, string>> = { work: 
 
 export type Call = <K extends keyof Api>(route: K, ...request: {} extends ApiRequest<K> ? [request?: ApiRequest<K>] : [request: ApiRequest<K>])
   => Promise<ApiResponse<K>>
+/** One suggestion of a Source settings `combo` field, as the host's provider names it. */
+export type ChoiceOption = ApiResponse<'GET sources/:id/choices/:name'>['items'][number]
+/**
+ * The suggestions a Source settings `combo` field offers for `query`, with the draft configuration a provider may read.
+ * The field keeps free text, so this read failing only leaves the dropdown without suggestions.
+ */
+export async function choiceOptions(call: Call, source: string, provider: string, query: string,
+  context: { enabled: boolean; config: Record<string, unknown> }): Promise<ChoiceOption[]> {
+  const { items } = await call('GET sources/:id/choices/:name',
+    { id: source, name: provider, query: { ...query.trim() ? { q: query } : {}, context: JSON.stringify(context) } })
+  return items
+}
 /** Build a typed route caller that resolves localized error messages on each request. */
 export function caller(messages: () => ApiMessages): Call {
   return (route, ...[request]) => {

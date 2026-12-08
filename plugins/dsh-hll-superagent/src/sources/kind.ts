@@ -9,17 +9,26 @@ import type { SourceContext, SourceHost } from './host.ts'
 export interface Localized { zh: string; en: string }
 /** `advanced` folds a rarely changed field (such as a polling tunable) behind the card's Advanced section. */
 interface FieldBase { key: string; label: Localized; hint?: Localized; advanced?: true }
+/** One suggestion a `combo` field's provider returns; the value is what choosing it writes. */
+export interface ChoiceOption { value: string; label: string }
+/**
+ * Suggests the values a `combo` field offers for `query`, reading the field's draft `config` and the kind's context
+ * (such as its commands and deployment). A missing CLI only leaves the list empty, so a provider returns `[]` rather than throwing.
+ */
+export type ChoiceProvider = (query: string, config: Record<string, unknown>, ctx: SourceContext) => Promise<ChoiceOption[]>
 /**
  * Configuration field specification; `rows` edits a list of records keyed by its first column, `choose` picks from
- * resolved source labels, and `fact` displays a read-only value from `facts`.
+ * resolved source labels, `combo` suggests values from a named provider while still taking free text, and `fact`
+ * displays a read-only value from `facts`.
  */
 export type FieldSpec =
   | FieldBase & { type: 'switch' }
   | FieldBase & { type: 'select'; options: { value: string; label: Localized }[] }
   | FieldBase & { type: 'number'; min: number; max: number }
   | FieldBase & { type: 'text'; pattern?: string; readonly?: boolean; choose?: Localized }
+  | FieldBase & { type: 'combo'; choices: string; pattern?: string }
   | FieldBase & { type: 'fact'; settings?: 'deployment' }
-  | FieldBase & { type: 'rows'; columns: ({ key: string; label: Localized; type: 'text'; pattern?: string; optional?: boolean; choose?: Localized; refresh?: Localized } | { key: string; label: Localized; type: 'select'; options: { value: string; label: Localized }[] })[] }
+  | FieldBase & { type: 'rows'; columns: ({ key: string; label: Localized; type: 'text'; pattern?: string; optional?: boolean; choose?: Localized; refresh?: Localized } | { key: string; label: Localized; type: 'select'; options: { value: string; label: Localized }[] } | { key: string; label: Localized; type: 'combo'; choices: string })[] }
 
 export interface VariableSpec { key: string; description: Localized }
 export interface EnvironmentInput<C> { deployment: Deployment; config: C; trigger?: Trigger }
@@ -94,6 +103,8 @@ export interface SourceKind<C extends Record<string, unknown> = Record<string, u
   /** Validates stored and submitted configuration and fills defaults. */
   schema: z.ZodType<C>
   fields: FieldSpec[]
+  /** Suggestions for the kind's `combo` fields, by the provider name a field's `choices` names. */
+  choices?: Record<string, ChoiceProvider>
   /** Health entry names owned by this kind under `health[...]`; no other kind or core loop may report them. */
   health: string[]
   /** Listening rule for a trigger (or recorded Mandate basis) of this kind; kinds without `scope` listen to everything they produce and observe none of it. */

@@ -1,8 +1,8 @@
 /** The Monitor source kind: alarms and recoveries of the services an operator names, read through `monitor-cli`. */
 import { z } from 'zod'
+import { appids, monitorEnvs } from '../../choices.ts'
 import type { Localized, SourceKind } from '../../kind.ts'
 
-const APPID = '[A-Za-z0-9._\\-]+'
 const unique = <T>(rows: readonly T[], name: (row: T) => string) => new Set(rows.map(name)).size === rows.length
 
 export const MonitorConfigSchema = z.object({
@@ -42,14 +42,16 @@ export const monitorKind: SourceKind<MonitorConfig> = {
     en: 'Polls the alarm platform read-only through monitor-cli: an alarm that started firing and an alarm that recovered. What arrives are platform events, not a person\'s messages.',
   },
   schema: MonitorConfigSchema,
+  // The environment is a static list of the platform's; the services are the Lone account's, as the alarm platform names them the same way.
+  choices: { 'monitor-envs': monitorEnvs, appids },
   fields: [
     { key: 'cli', type: 'text', label: { zh: 'Monitor CLI', en: 'Monitor CLI' },
       hint: { zh: '命令名或绝对路径，通常是 monitor-cli。来源和执行器都用它查询告警，只读。', en: 'A command name or absolute path, usually monitor-cli. Both the Source and the Executor query alarms with it, read-only.' } },
-    { key: 'env', type: 'text', label: { zh: 'Monitor 环境', en: 'Monitor environment' },
+    { key: 'env', type: 'combo', choices: 'monitor-envs', label: { zh: 'Monitor 环境', en: 'Monitor environment' },
       hint: { zh: 'monitor-cli --env 的环境标识，例如 cn-prd。', en: 'The environment monitor-cli --env reads, such as cn-prd.' } },
     { key: 'appids', type: 'rows', label: { zh: '告警服务', en: 'Alarm services' },
       hint: { zh: '要读告警的服务名。列表为空时读账号能看到的全部告警，量可能很大。', en: 'The services whose alarms are read. With an empty list every alarm the account can see is read, which may be a lot.' },
-      columns: [{ key: 'appid', type: 'text', label: { zh: '服务名', en: 'App ID' }, pattern: APPID }] },
+      columns: [{ key: 'appid', type: 'combo', choices: 'appids', label: { zh: '服务名', en: 'App ID' } }] },
     { key: 'severity', type: 'select', label: { zh: '告警级别', en: 'Alarm severity' },
       options: [{ value: '', label: { zh: '全部', en: 'All' } }, { value: 'p0', label: { zh: 'P0', en: 'P0' } },
         { value: 'p1', label: { zh: 'P1', en: 'P1' } }, { value: 'p2', label: { zh: 'P2', en: 'P2' } }],

@@ -1,9 +1,9 @@
 /** Shared settings context, block draft hook, form controls, Source schema field renderer, and configuration history. */
-import { cloneElement, createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement,
-  type ReactNode } from 'react'
+import { cloneElement, createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent,
+  type ReactElement, type ReactNode } from 'react'
 import type { ApiResponse } from '../app/api.ts'
 import type { FieldSpec, Localized } from '../sources/kind.ts'
-import { usePoll, type HistoryView, type Settings, type SettingsView, type SourceView } from './api.ts'
+import { choiceOptions, usePoll, type ChoiceOption, type HistoryView, type Settings, type SettingsView, type SourceView } from './api.ts'
 import { Button, DisclosureRow, Icon, InfoTip, Input, SegmentedControl, Switch } from './controls.tsx'
 import { useDraft } from './draft.tsx'
 import { useAction, usePanel, usePanelData } from './provider.tsx'
@@ -66,6 +66,84 @@ function SwitchRow({ label, hint, checked,
   return <div className="dt-switch-row">
     <div className="dt-field-head">{label}{hint && <InfoTip text={hint} />}</div><Switch checked={checked} onChange={onChange}
       label={label} />
+  </div>
+}
+/** What a `combo` field needs besides its spec: the Source it belongs to and the draft configuration its provider may read. */
+export interface ComboScope { source: string; enabled: boolean; config: Record<string, unknown> }
+/** How long typing waits before the dropdown asks the host for suggestions. */
+const COMBO_DEBOUNCE_MS = 250
+/**
+ * Text input with a searchable dropdown of suggested values: it opens on focus or typing, lists the provider's options
+ * filtered by the text, and keeps whatever the operator types, so a missing CLI never blocks saving.
+ */
+function ComboField({ id, field, value, scope, ariaLabel, pattern, onChange }: {
+  id?: string; field: { label: Localized; choices: string }; value: string; scope?: ComboScope | undefined
+  ariaLabel?: string | undefined; pattern?: string | undefined; onChange: (next: string) => void
+}) {
+  const { t, call } = usePanel()
+  const [open, setOpen] = useState(false)
+  const [items, setItems] = useState<ChoiceOption[]>([])
+  const [loading, setLoading] = useState(false)
+  const [active, setActive] = useState(-1)
+  const wrap = useRef<HTMLDivElement>(null)
+  const listId = useId()
+  const label = ariaLabel ?? localized(t, field.label)
+  const source = scope?.source ?? ''
+  const provider = field.choices
+  const enabled = scope?.enabled ?? false
+  const query = value
+  // The draft by value, so a parent re-render alone does not ask the host again.
+  const context = scope ? JSON.stringify({ enabled: scope.enabled, config: scope.config }) : ''
+  const search = query.trim().toLowerCase()
+  const shown = search ? items.filter(item => item.value.toLowerCase().includes(search) || item.label.toLowerCase().includes(search)) : items
+  // The list may shrink under the highlighted index while a new answer is on its way; Enter takes the nearest option.
+  const highlighted = shown.length ? Math.min(active, shown.length - 1) : -1
+  useEffect(() => {
+    if (!open || !scope) return
+    let cancelled = false
+    setLoading(true)
+    const timer = setTimeout(() => {
+      void choiceOptions(call, source, provider, query, { enabled, config: scope.config }).then(next => {
+        if (cancelled) return
+        setItems(next); setLoading(false); setActive(next.length ? 0 : -1)
+      }, () => {
+        if (cancelled) return
+        setItems([]); setLoading(false); setActive(-1)
+      })
+    }, COMBO_DEBOUNCE_MS)
+    return () => { cancelled = true; clearTimeout(timer) }
+    // `context` stands for the whole draft a provider may read, so this asks again when any of it changes.
+  }, [open, source, provider, query, enabled, context, call])
+  useEffect(() => {
+    if (!open) return
+    const close = (event: Event) => { if (!wrap.current?.contains(event.target as Node)) setOpen(false) }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [open])
+  const choose = (option: ChoiceOption) => { onChange(option.value); setOpen(false); setActive(-1) }
+  const key = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown') { event.preventDefault(); setOpen(true); setActive(index => Math.min(index + 1, shown.length - 1)) }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); setActive(index => Math.max(index - 1, 0)) }
+    else if (event.key === 'Enter') {
+      const option = open ? shown[highlighted] : undefined
+      if (option) { event.preventDefault(); choose(option) }
+    } else if (event.key === 'Escape' && open) { event.preventDefault(); setOpen(false) }
+  }
+  if (!scope) return <Input id={id} value={value} pattern={pattern} aria-label={label} spellCheck={false}
+    onChange={event => onChange(event.target.value)} />
+  return <div className="dt-combo" ref={wrap}>
+    <Input id={id} value={value} pattern={pattern} spellCheck={false} autoComplete="off" aria-label={label} role="combobox"
+      aria-expanded={open} aria-controls={open ? listId : undefined} aria-autocomplete="list"
+      onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={key}
+      onChange={event => { onChange(event.target.value); setOpen(true) }}
+      onBlur={event => { if (!wrap.current?.contains(event.relatedTarget as Node)) setOpen(false) }} />
+    {open && <div className="dt-combo-menu" id={listId} role="listbox" aria-label={label}>
+      {loading && !shown.length && <div className="dt-combo-hint">{t('comboLoading')}</div>}
+      {!loading && !shown.length && <div className="dt-combo-hint">{t('comboEmpty')}</div>}
+      {shown.map((option, index) => <button key={option.value} type="button" role="option" aria-selected={index === highlighted}
+        className={index === highlighted ? 'dt-combo-option dt-combo-option-active' : 'dt-combo-option'}
+        onMouseDown={event => event.preventDefault()} onClick={() => choose(option)}>{option.label}</button>)}
+    </div>}
   </div>
 }
 type RoleModel = Settings['eval']['model']
@@ -164,10 +242,11 @@ type Row = Record<string, string>
 type Column = Extract<FieldSpec, { type: 'rows' }>['columns'][number]
 const ROWS_SHOWN = 6
 const byName = ([, a]: [string, string], [, b]: [string, string]) => a.localeCompare(b)
-function RowsField({ field, value, saved, onChange, labels, refreshLabels }: {
+function RowsField({ field, value, saved, onChange, labels, refreshLabels, combo }: {
   field: Extract<FieldSpec, { type: 'rows' }>; value: unknown; saved: unknown; onChange: (next: unknown) => void; labels: Record<string,
     string>
   refreshLabels: (() => Promise<string[]>) | undefined
+  combo?: ComboScope | undefined
 }) {
   const { t, notify } = usePanel()
   const [open, setOpen] = useState(false)
@@ -208,6 +287,10 @@ function RowsField({ field, value, saved, onChange, labels, refreshLabels }: {
         {column.options.map(option => <option key={option.value} value={option.value}>{localized(t, option.label)}</option>)}
       </select>
     }
+    if (column.type === 'combo') {
+      return <ComboField key={column.key} field={column} value={row[column.key] ?? ''} scope={combo}
+        ariaLabel={localized(t, column.label)} onChange={change} />
+    }
     return <Input key={column.key} className={column.optional ? undefined : 'dt-mono'} aria-label={localized(t, column.label)}
       placeholder={localized(t, column.label)}
       required={!column.optional} pattern={column.pattern} spellCheck={false} value={row[column.key] ?? ''}
@@ -237,10 +320,12 @@ function RowsField({ field, value, saved, onChange, labels, refreshLabels }: {
     </li>)}</ul>}
   </div>
 }
-export function SourceField({ field, value, saved, fact, onChange, labels, refreshLabels }: {
+export function SourceField({ field, value, saved, fact, onChange, labels, refreshLabels, combo }: {
   field: FieldSpec; value: unknown; saved: unknown; fact: Localized | string | undefined; onChange: (next: unknown) => void
   labels: Record<string, string>
   refreshLabels?: () => Promise<string[]>
+  /** The Source and draft a `combo` field's provider reads; without it the field stays plain text. */
+  combo?: ComboScope | undefined
 }) {
   const { t, navigate } = usePanel()
   const label = localized(t, field.label), hint = localized(t, field.hint)
@@ -271,6 +356,9 @@ export function SourceField({ field, value, saved, fact, onChange, labels, refre
         : <Input value={String(value ?? '')} readOnly={field.readonly} pattern={field.pattern} spellCheck={false}
           onChange={event => onChange(event.target.value)} />}
     </Field>
+    case 'combo': return <Field label={label} hint={hint} note={localized(t, fact)}>
+      <ComboField field={field} value={String(value ?? '')} scope={combo} pattern={field.pattern} onChange={onChange} />
+    </Field>
     case 'fact': return <div className="dt-field">
       <span className="dt-field-head">{label}{hint && <InfoTip text={hint} />}</span>
       <span className="dt-mono">{localized(t, fact) || t('empty')}</span>
@@ -280,6 +368,6 @@ export function SourceField({ field, value, saved, fact, onChange, labels, refre
       </small>}
     </div>
     case 'rows': return <RowsField field={field} value={value} saved={saved} onChange={onChange} labels={labels}
-      refreshLabels={refreshLabels} />
+      refreshLabels={refreshLabels} combo={combo} />
   }
 }

@@ -14,7 +14,7 @@ import { SetupError, type SetupProblem } from '../setup.ts'
 import { UserError, type EngineForPeople, type Ticket } from '../core/index.ts'
 import type { Deployment, Machine } from '../deployment.ts'
 import type { DshExecutor } from '../executor/dsh.ts'
-import type { Health } from '../sources/host.ts'
+import type { Health, SourceContext } from '../sources/host.ts'
 import type { SourceRegistry } from '../sources/registry.ts'
 import type { Sessions } from './sessions.ts'
 import type { Store } from './store.ts'
@@ -41,6 +41,8 @@ export interface HttpHost {
   readonly health: Record<string, Health>
   readonly machine: Machine
   readonly masterId: string
+  /** The context of one registered Source kind, so a `combo` field's provider can read with its commands and deployment. */
+  context(kind: { kind: string; health: readonly string[] }): SourceContext
   /** Resolves once startup finishes or setup determines what is still missing. */
   readonly ready: Promise<void>
   /** Resolved deployment; throws if read while waiting for setup (`!configured()`). */
@@ -150,6 +152,29 @@ const PromptsQuery = z.object({ revision: count.optional(), offset: count.defaul
 const SourceBlock = z.templateLiteral(['source:', z.string().regex(/^[a-z][a-z0-9-]*$/)])
 const SettingsBlockSchema = z.union([z.enum(['policy', 'eval', 'executor']), SourceBlock])
 const SaveRequest = z.object({ value: z.unknown(), revision: z.number().int().nonnegative() })
+/** Longest search a `combo` field may ask with, and longest draft context it may send; both are read from the panel. */
+const CHOICE_QUERY_MAX = 200
+const CHOICE_CONTEXT_MAX = 16 * 1024
+/**
+ * The configuration a `combo` field's provider reads: the panel's unsaved draft included in its request context,
+ * or the Source's saved configuration when the request carries none.
+ */
+function choiceConfig(runtime: HttpHost, id: string, kind: { schema: z.ZodType<Record<string, unknown>> },
+  raw: string | undefined): Record<string, unknown> {
+  const saved = runtime.sources.instance(id)?.config ?? {}
+  if (raw === undefined) return saved
+  if (raw.length > CHOICE_CONTEXT_MAX) throw new RouteError(400, `The context exceeds ${CHOICE_CONTEXT_MAX} bytes`)
+  let context: unknown
+  try { context = JSON.parse(raw) } catch { throw new RouteError(400, 'The context is not JSON') }
+  if (!context || typeof context !== 'object' || Array.isArray(context)) throw new RouteError(400, 'The context is not an object')
+  const { enabled, config } = context as { enabled?: unknown; config?: unknown }
+  if (enabled !== undefined && typeof enabled !== 'boolean') throw new RouteError(400, 'The context enabled flag is not a boolean')
+  if (config === undefined) return saved
+  if (!config || typeof config !== 'object' || Array.isArray(config)) throw new RouteError(400, 'The context config is not an object')
+  // A draft that does not validate yet still names the environment or CLI a provider reads, so it is passed on as typed.
+  const parsed = kind.schema.safeParse(config)
+  return (parsed.success ? parsed.data : config) as Record<string, unknown>
+}
 
 function routes(runtime: HttpHost): Routes {
   const { store } = runtime
@@ -163,6 +188,18 @@ function routes(runtime: HttpHost): Routes {
     'GET sources': () => sourcesStatus(views(runtime), runtime.health, setupState(runtime)),
     'GET settings': () => settingsView(store, runtime.sources, runtime.health, setupState(runtime), runtime.machine.stateDir),
     'POST sources/:id/labels': ({ params }) => runtime.settings.refreshLabels(params.id),
+    'GET sources/:id/choices/:name': async ({ params, query }) => {
+      const kind = runtime.sources.kind(params.id)
+      if (!kind) throw new RouteError(404, 'Source not found')
+      const provider = kind.choices?.[params.name]
+      if (!provider) throw new RouteError(404, 'Choice provider not found')
+      const q = query.q ?? ''
+      if (q.length > CHOICE_QUERY_MAX) throw new RouteError(400, `The query exceeds ${CHOICE_QUERY_MAX} characters`)
+      const config = choiceConfig(runtime, params.id, kind, query.context)
+      // A missing or slow CLI leaves the dropdown without suggestions; its failure is not an HTTP error.
+      const items = await provider(q, config, runtime.context(kind)).catch(() => [])
+      return { items }
+    },
     'GET threads': ({ query }) => {
       const { filter, offset, limit } = ThreadsQuery.parse(query)
       return threadList(views(runtime), filter, offset, limit)

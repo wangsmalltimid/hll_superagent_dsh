@@ -2,12 +2,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { SettingsSchema } from '../src/policy.ts'
 import { SourceRegistry } from '../src/sources/registry.ts'
-import type { SourceKind } from '../src/sources/kind.ts'
+import type { FieldSpec, SourceKind } from '../src/sources/kind.ts'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { OutboundMessage } from '../src/core/index.ts'
 import { Commands } from '../src/infra/commands.ts'
 import { HealthBoard } from '../src/infra/health.ts'
 import { sourceContextOf, type SourceContextDeps } from '../src/app/source-context.ts'
+import type { SourceContext } from '../src/sources/host.ts'
 import { feishuChannel, feishuTrigger, feishuTriggerId } from '../src/sources/feishu-trigger.ts'
 import { testDeployment } from './fixtures/deployment.ts'
 import { feishuKind } from '../src/sources/feishu.ts'
@@ -115,6 +116,18 @@ describe('Source registry', () => {
     expect(sources.find('see om_abc and om_abc, om_def')).toEqual({ threads: [], terms: ['om_abc', 'om_def'] })
     expect(sources.find('login fails')).toEqual({ threads: [], terms: [] })
     expect(feishuKind.policy!.unnamed).toEqual({ person: { zh: '飞书用户', en: 'Feishu user' }, bot: { zh: '飞书机器人', en: 'Feishu bot' } })
+  })
+  it('keeps a kind\'s combo fields and their choice providers as registered', async () => {
+    const sources = new SourceRegistry(() => SettingsSchema.parse({}))
+    const fields: FieldSpec[] = [
+      { key: 'target', type: 'combo', choices: 'names', label: { zh: '目标', en: 'Target' } },
+      { key: 'services', type: 'rows', label: { zh: '服务', en: 'Services' },
+        columns: [{ key: 'id', type: 'combo', choices: 'names', label: { zh: '服务名', en: 'App ID' } }] },
+    ]
+    sources.register({ ...probe, kind: 'combo-probe', fields, choices: { names: async () => [{ value: 'a', label: 'A' }] } })
+    const registered = sources.kind('combo-probe')!
+    expect(registered.fields).toEqual(fields)
+    expect(await registered.choices!['names']!('', {}, {} as SourceContext)).toEqual([{ value: 'a', label: 'A' }])
   })
   it('refuses a second registration of one kind and forgets a kind after its disposer runs', () => {
     const sources = new SourceRegistry(() => SettingsSchema.parse({}))

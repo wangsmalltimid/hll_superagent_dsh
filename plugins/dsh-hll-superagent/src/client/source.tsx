@@ -25,9 +25,11 @@ function SourceCard({ source }: { source: SourceView }) {
   // Saving a modified setup-sensitive field restarts dsh-hll-superagent, interrupting running Assignments.
   const restarts = draft.dirty && source.restarts.some(changed)
   const description = localized(t, source.description)
-  // Hide derived facts for unsaved field edits until the new value is saved.
+  // Hide derived facts for unsaved field edits until the new value is saved. A combo field's provider reads this draft,
+  // so suggestions follow the values being edited (such as the environment an appid list needs) before they are saved.
+  const combo = { source: source.id, enabled: value.enabled, config: value.config }
   const field = (spec: FieldSpec) => <SourceField key={spec.key} field={spec} value={value.config[spec.key]} saved={saved.config[spec.key]}
-    labels={source.labels}
+    labels={source.labels} combo={combo}
     refreshLabels={refreshLabels} fact={spec.type === 'fact' || !changed(spec.key) ? source.facts[spec.key] : undefined}
     onChange={next => draft.edit({ ...value, config: { ...value.config, [spec.key]: next } })} />
   const advanced = source.fields.filter(spec => spec.advanced)

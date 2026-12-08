@@ -13,6 +13,8 @@ const TEXT = {
   confirm: ['确定', 'Confirm'],
   loading: ['正在读取…', 'Loading…'],
   loadMore: ['加载更多', 'Load more'],
+  comboLoading: ['正在读取选项…', 'Loading suggestions…'],
+  comboEmpty: ['没有可选项，可以直接填写', 'No suggestions; type a value'],
   offline: ['无法连接到 dsh-hll-superagent 服务。请确认它正在运行（dsh-hll-superagent status），然后重试。', 'Cannot reach the dsh-hll-superagent service. Check that it is running (dsh-hll-superagent status), then retry.'],
   serverError: ['dsh-hll-superagent 服务内部错误（{status}），请查看运行日志后重试。', 'dsh-hll-superagent service error ({status}). Check the log, then retry.'],
   requestFailed: ['请求失败（{status}）。', 'Request failed ({status}).'],

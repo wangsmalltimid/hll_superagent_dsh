@@ -2,9 +2,11 @@
 // The Source status and settings.
 import { act } from 'react'
 import { expect, it, onTestFinished, vi } from 'vitest'
+import { z } from 'zod'
 import { zh } from '../src/client/locales.ts'
+import type { SourceKind } from '../src/sources/kind.ts'
 import { usePanel, mount, remount, settle, all, find, tab, click, type, text, field, at } from './fixtures/panel.tsx'
-import { server, problemOf, droppedReply } from './fixtures/panel-server.ts'
+import { KINDS, server, problemOf, droppedReply } from './fixtures/panel-server.ts'
 
 usePanel()
 it('shows each Source\'s state on the Source status and opens its settings from a setup problem', async () => {
@@ -283,4 +285,62 @@ it('reads the settings again as soon as dsh-hll-superagent answers after a save 
   expect(server.requests.filter(request => request.path === 'settings').length).toBeGreaterThan(reads)
   expect(field('智能体的 GitHub CLI').matches(':disabled')).toBe(false)
   expect(field<HTMLInputElement>('智能体的 GitHub CLI').value).toBe('/opt/bin/gh-agent')
+})
+
+it('suggests values from a combo field\'s provider, filters them by the typed text, and keeps free text', async () => {
+  const kind: SourceKind = {
+    kind: 'combo', title: { zh: '组合来源', en: 'Combo Source' }, description: { zh: '', en: '' }, health: ['combo'],
+    schema: z.object({ target: z.string().trim().default(''),
+      services: z.array(z.object({ appid: z.string().trim().default('') })).default([]) }).strict(),
+    fields: [
+      { key: 'target', type: 'combo', choices: 'names', label: { zh: '目标项目', en: 'Target project' }, hint: { zh: '可以搜索', en: 'Searchable' } },
+      { key: 'services', type: 'rows', label: { zh: '服务', en: 'Services' },
+        columns: [{ key: 'appid', type: 'combo', choices: 'names', label: { zh: '服务名', en: 'App ID' } }] },
+    ],
+    choices: { names: async () => [] },
+  }
+  KINDS.push(kind)
+  onTestFinished(() => { KINDS.splice(KINDS.indexOf(kind), 1) })
+  server.choiceItems = [{ value: 'group-biz-platform/bfe-pricing-ai-svc', label: 'group-biz-platform/bfe-pricing-ai-svc' },
+    { value: 'group-other/other-svc', label: 'group-other/other-svc' }]
+  at({ page: 'settings', query: { group: 'source' } })
+  await mount()
+  const card = () => document.getElementById('dt-source-combo')!
+  expect(card()).not.toBeNull()
+  const input = field<HTMLInputElement>('目标项目')
+  const wait = async () => {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 300)) })
+    await settle()
+  }
+  const offered = () => [...card().querySelectorAll('.dt-combo-menu .dt-combo-option')].map(option => option.textContent)
+  await act(async () => { input.focus() })
+  await wait()
+  expect(offered()).toEqual(['group-biz-platform/bfe-pricing-ai-svc', 'group-other/other-svc'])
+  // Typing asks the host again with the draft, and filters the suggestions by the text.
+  await type(input, 'pricing')
+  await wait()
+  expect(offered()).toEqual(['group-biz-platform/bfe-pricing-ai-svc'])
+  const asks = server.requests.filter(request => request.path.includes('sources/combo/choices/names'))
+  expect(asks.length).toBeGreaterThanOrEqual(2)
+  expect(decodeURIComponent(asks.at(-1)!.path)).toContain('"target":"pricing"')
+  // Enter chooses the highlighted suggestion.
+  await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+  await settle()
+  expect(input.value).toBe('group-biz-platform/bfe-pricing-ai-svc')
+  expect(card().querySelector('.dt-combo-menu')).toBeNull()
+  // Free text is kept as typed, even when no suggestion matches it, and is saved as typed.
+  await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+  await type(input, 'my-own-project')
+  await wait()
+  expect(input.value).toBe('my-own-project')
+  expect(card().querySelector('.dt-combo-hint')?.textContent).toBe(zh.comboEmpty)
+  await act(async () => { card().dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) }); await settle()
+  expect(server.settings.sources.combo!.config).toMatchObject({ target: 'my-own-project' })
+  // A rows column of type combo opens the same dropdown.
+  await act(async () => { [...card().querySelectorAll('button')].find(button => button.textContent === zh.addRow)!.click() }); await settle()
+  const rowsInput = card().querySelector<HTMLInputElement>('.dt-rows-item .dt-combo input')!
+  expect(rowsInput).not.toBeNull()
+  await act(async () => { rowsInput.focus() })
+  await wait()
+  expect(card().querySelectorAll('.dt-rows-item .dt-combo-menu .dt-combo-option')).toHaveLength(2)
 })
