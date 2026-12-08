@@ -16,6 +16,10 @@ export const LoneConfigSchema = z.object({
   services: z.array(ServiceSchema).default([]).refine(rows => unique(rows, row => `${row.appid}/${row.relType}`), 'A service is listed twice'),
   apollo: z.array(ApolloSchema).default([])
     .refine(rows => unique(rows, row => `${row.appid}/${row.namespace}/${row.cluster}`), 'A namespace is listed twice'),
+  // Apollo has no read that lists its namespaces, and a service's groups are only partly known, so an operator may paste
+  // the ones they use; they join the dropdowns' own suggestions. Old configurations default these to empty.
+  namespacePresets: z.string().default(''),
+  clusterPresets: z.string().default(''),
   watchRelease: z.boolean().default(false),
   watchApollo: z.boolean().default(false),
   watchBuild: z.boolean().default(false),
@@ -70,6 +74,10 @@ export const loneKind: SourceKind<LoneConfig> = {
         { key: 'appid', type: 'combo', choices: 'appids', label: { zh: '服务名', en: 'App ID' } },
         { key: 'cluster', type: 'combo', choices: 'apollo-clusters', label: { zh: '分组', en: 'Cluster' } },
         { key: 'namespace', type: 'combo', choices: 'apollo-namespaces', label: { zh: '配置空间', en: 'Namespace' } }] },
+    { key: 'namespacePresets', type: 'textarea', rows: 3, label: { zh: '常用配置空间', en: 'Common namespaces' },
+      hint: { zh: '每行或用逗号分隔多个名称，会作为配置空间下拉的候选；例如 application、application_common、jdbc_group_dal。', en: 'One name per line or comma separated; they are suggested in the namespace dropdown, such as application, application_common, jdbc_group_dal.' } },
+    { key: 'clusterPresets', type: 'textarea', rows: 3, label: { zh: '常用分组', en: 'Common clusters' },
+      hint: { zh: '每行或用逗号分隔多个名称，会追加到分组下拉的候选里；例如 zone-1、zone-2、v61890。', en: 'One name per line or comma separated; they are appended to the cluster dropdown, such as zone-1, zone-2, v61890.' } },
     { key: 'watchRelease', type: 'switch', label: { zh: '接收发布成功和失败', en: 'Receive releases that succeeded or failed' },
       hint: { zh: '打开后，发布记录变成成功或失败时收到；多泳道发布在事件里写明泳道。从打开的时候开始，不读以前的。', en: 'A release record that turns successful or failed is received, and a swim-lane release names its lane. Starts when switched on; earlier ones are not read.' } },
     { key: 'watchApollo', type: 'switch', label: { zh: '接收 Apollo 配置变更', en: 'Receive Apollo configuration changes' },

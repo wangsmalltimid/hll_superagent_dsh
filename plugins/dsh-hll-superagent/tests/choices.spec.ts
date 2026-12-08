@@ -52,7 +52,8 @@ describe('static suggestions', () => {
     const ctx = contextOf(commands)
     // Without a row service there is no group list to read, so only the usual clusters are suggested.
     expect(await apolloClusters('', {}, ctx)).toEqual(plain(['default', 'zone-1', 'zone-2']))
-    expect(await apolloNamespaces('', {}, ctx)).toEqual(plain(['application']))
+    expect(await apolloNamespaces('', {}, ctx)).toEqual(plain(['application', 'application_common', 'soa-timeout', 'od-route-itg',
+      'jdbc_group_dal']))
     expect(runs).toEqual([])
   })
 })
@@ -194,6 +195,21 @@ describe('the Apollo clusters', () => {
     expect(await apolloClusters('', { env: 'cn-prd' }, contextOf(empty.commands), { appid: 'svc-empty' })).toEqual(plain(['default']))
   })
 
+  it('appends the clusters pasted into the settings after the group list, dropping duplicates', async () => {
+    const { commands } = commandsOf(() => groups)
+    const ctx = contextOf(commands)
+    const config = { env: 'cn-prd', cli: 'lone-cli', services: [],
+      // New lines, Chinese commas, enumeration commas and spaces all separate names.
+      clusterPresets: 'zone-1\n v90000，v90001、v90002 v90003' }
+    expect(values(await apolloClusters('', config, ctx, { appid: SERVICE })))
+      .toEqual(['default', 'zone-1', 'zone-2', 'v61890', 'v78266', 'v90000', 'v90001', 'v90002', 'v90003'])
+    expect(values(await apolloClusters('v9', config, ctx, { appid: SERVICE }))).toEqual(['v90000', 'v90001', 'v90002', 'v90003'])
+    // Pasted clusters still show without a service, after the fallback names.
+    expect(values(await apolloClusters('', { env: 'cn-prd', clusterPresets: 'v90000' },
+      contextOf(commandsOf(() => { throw new Error('no read') }).commands))))
+      .toEqual(['default', 'zone-1', 'zone-2', 'v90000'])
+  })
+
   it('reuses a group list for the same service and environment, and reads another service again', async () => {
     const { commands, runs } = commandsOf(() => groups)
     const ctx = contextOf(commands)
@@ -206,19 +222,23 @@ describe('the Apollo clusters', () => {
 })
 
 describe('the Apollo namespaces', () => {
-  it('offers the default plus the namespaces the configuration names and this row\'s draft, filtered by text', async () => {
+  const defaults = ['application', 'application_common', 'soa-timeout', 'od-route-itg', 'jdbc_group_dal']
+  it('offers the common names plus the pasted ones, the configured namespaces and this row\'s draft, filtered by text', async () => {
     const ctx = contextOf(commandsOf(() => []).commands)
-    const config = { apollo: [
+    const config = { raw: '', namespacePresets: 'jdbc_group_dal\nmy-pasted-ns，my-other-ns', apollo: [
       { appid: SERVICE, cluster: 'default', namespace: 'application' },
       { appid: SERVICE, cluster: 'zone-1', namespace: 'pricing-ns' },
       { appid: SERVICE, cluster: 'zone-2', namespace: 'pricing-ns' },
     ] }
     expect(await apolloNamespaces('', config, ctx, { namespace: 'typed-ns' }))
-      .toEqual(plain(['application', 'pricing-ns', 'typed-ns']))
+      .toEqual(plain([...defaults, 'my-pasted-ns', 'my-other-ns', 'pricing-ns', 'typed-ns']))
     expect(values(await apolloNamespaces('pricing', config, ctx))).toEqual(['pricing-ns'])
+    expect(values(await apolloNamespaces('pasted', config, ctx, { namespace: 'my-pasted-ns' }))).toEqual(['my-pasted-ns'])
     expect(values(await apolloNamespaces('typed', config, ctx, { namespace: 'typed-ns' }))).toEqual(['typed-ns'])
-    // A draft that does not parse yet is read defensively.
-    expect(await apolloNamespaces('', { apollo: 'not rows' }, ctx)).toEqual(plain(['application']))
+    expect(await apolloNamespaces('', { apollo: 'not rows', namespacePresets: 7 }, ctx)).toEqual(plain(defaults))
+    // A pasted list alone still adds its names, split by new lines, Chinese commas, enumeration commas and spaces.
+    expect(values(await apolloNamespaces('', { namespacePresets: 'a-ns\nb-ns，c-ns、d-ns e-ns' }, ctx)))
+      .toEqual([...defaults, 'a-ns', 'b-ns', 'c-ns', 'd-ns', 'e-ns'])
   })
 })
 

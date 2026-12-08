@@ -20,14 +20,15 @@ export type ChoiceProvider = (query: string, config: Record<string, unknown>, ct
   row?: Record<string, unknown>) => Promise<ChoiceOption[]>
 /**
  * Configuration field specification; `rows` edits a list of records keyed by its first column, `choose` picks from
- * resolved source labels, `combo` suggests values from a named provider while still taking free text, and `fact`
- * displays a read-only value from `facts`.
+ * resolved source labels, `textarea` takes several lines of free text, `combo` suggests values from a named provider
+ * while still taking free text, and `fact` displays a read-only value from `facts`.
  */
 export type FieldSpec =
   | FieldBase & { type: 'switch' }
   | FieldBase & { type: 'select'; options: { value: string; label: Localized }[] }
   | FieldBase & { type: 'number'; min: number; max: number }
   | FieldBase & { type: 'text'; pattern?: string; readonly?: boolean; choose?: Localized }
+  | FieldBase & { type: 'textarea'; rows?: number }
   | FieldBase & { type: 'combo'; choices: string; pattern?: string }
   | FieldBase & { type: 'fact'; settings?: 'deployment' }
   | FieldBase & { type: 'rows'; columns: ({ key: string; label: Localized; type: 'text'; pattern?: string; optional?: boolean; choose?: Localized; refresh?: Localized } | { key: string; label: Localized; type: 'select'; options: { value: string; label: Localized }[] } | { key: string; label: Localized; type: 'combo'; choices: string })[] }

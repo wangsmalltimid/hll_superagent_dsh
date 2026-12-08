@@ -361,6 +361,10 @@ export function SourceField({ field, value, saved, fact, onChange, labels, refre
         : <Input value={String(value ?? '')} readOnly={field.readonly} pattern={field.pattern} spellCheck={false}
           onChange={event => onChange(event.target.value)} />}
     </Field>
+    case 'textarea': return <Field label={label} hint={hint}>
+      <textarea className="dt-textarea dt-textarea-mono" rows={field.rows ?? 4} value={String(value ?? '')} spellCheck={false}
+        onChange={event => onChange(event.target.value)} />
+    </Field>
     case 'combo': return <Field label={label} hint={hint} note={localized(t, fact)}>
       <ComboField field={field} value={String(value ?? '')} scope={combo} pattern={field.pattern} onChange={onChange} />
     </Field>

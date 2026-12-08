@@ -347,3 +347,30 @@ it('suggests values from a combo field\'s provider, filters them by the typed te
   const rowsAsk = server.requests.filter(request => request.path.includes('sources/combo/choices/names')).at(-1)!
   expect(decodeURIComponent(rowsAsk.path)).toContain('"row":{"appid":""}')
 })
+
+it('renders a textarea field and saves its lines as typed', async () => {
+  const kind: SourceKind = {
+    kind: 'lists', title: { zh: '清单来源', en: 'Lists source' }, description: { zh: '', en: '' }, health: ['lists'],
+    schema: z.object({ namespaces: z.string().default(''), clusters: z.string().default('') }).strict(),
+    fields: [
+      { key: 'namespaces', type: 'textarea', rows: 3, label: { zh: '常用配置空间', en: 'Common namespaces' }, hint: { zh: '粘贴', en: 'Paste' } },
+      { key: 'clusters', type: 'textarea', label: { zh: '常用分组', en: 'Common clusters' } },
+    ],
+  }
+  KINDS.push(kind)
+  onTestFinished(() => { KINDS.splice(KINDS.indexOf(kind), 1) })
+  at({ page: 'settings', query: { group: 'source' } })
+  await mount()
+  const card = () => document.getElementById('dt-source-lists')!
+  const namespaces = field<HTMLTextAreaElement>('常用配置空间')
+  expect(namespaces.tagName).toBe('TEXTAREA')
+  expect(namespaces.className).toContain('dt-textarea')
+  expect(namespaces.getAttribute('rows')).toBe('3')
+  // A field without its own row count shows the default four lines.
+  const clusters = field<HTMLTextAreaElement>('常用分组')
+  expect(clusters.getAttribute('rows')).toBe('4')
+  await type(namespaces, 'application\njdbc_group_dal,soa-timeout')
+  await type(clusters, 'zone-1，v61890')
+  await act(async () => { card().dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) }); await settle()
+  expect(server.settings.sources.lists!.config).toMatchObject({ namespaces: 'application\njdbc_group_dal,soa-timeout', clusters: 'zone-1，v61890' })
+})

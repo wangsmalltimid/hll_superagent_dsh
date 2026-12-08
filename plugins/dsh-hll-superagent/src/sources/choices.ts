@@ -27,6 +27,8 @@ const GITLAB_MAX_PAGES = 5
 const EMPTY_QUERY_LIMIT = 50
 /** The clusters Apollo usually carries; a service whose groups cannot be read still gets these. */
 const APOLLO_CLUSTER_FALLBACK = ['default', 'zone-1', 'zone-2'] as const
+/** The Apollo namespaces most services carry, suggested before any pasted list. */
+const APOLLO_NAMESPACE_DEFAULTS = ['application', 'application_common', 'soa-timeout', 'od-route-itg', 'jdbc_group_dal'] as const
 const cache = new Map<string, { at: number; ttl: number; value: unknown }>()
 
 /** Forgets every suggestion, so a test starts from an empty cache. */
@@ -50,6 +52,11 @@ const options = (values: readonly string[]): ChoiceOption[] => values.map(value 
 function matches(query: string, values: readonly string[]): boolean {
   const needle = query.trim().toLowerCase()
   return !needle || values.some(value => value.toLowerCase().includes(needle))
+}
+
+/** The names an operator pasted into a presets textarea: one per line, or separated by a comma, Chinese comma, enumeration or space. */
+function splitPresets(value: unknown): string[] {
+  return typeof value === 'string' ? value.split(/[\n,，、\s]+/).map(name => name.trim()).filter(Boolean) : []
 }
 
 /**
@@ -209,24 +216,34 @@ async function apolloClusterList(config: Record<string, unknown>, ctx: SourceCon
   })
 }
 
-/** The clusters a namespace may be read from, filtered by the typed text; the row names the service whose groups are read. */
+/**
+ * The clusters a namespace may be read from, filtered by the typed text; the row names the service whose groups are read,
+ * and the clusters pasted into the settings follow the ones the group list names.
+ */
 export async function apolloClusters(query: string, config: Record<string, unknown>, ctx: SourceContext,
   row?: Record<string, unknown>): Promise<ChoiceOption[]> {
-  const items = await apolloClusterList(config, ctx, row)
+  const items = [...await apolloClusterList(config, ctx, row)]
+  const seen = new Set(items.map(item => item.value))
+  for (const value of splitPresets(config.clusterPresets)) {
+    if (seen.has(value)) continue
+    seen.add(value)
+    items.push({ value, label: value })
+  }
   return items.filter(item => matches(query, [item.value, item.label]))
 }
 
 /**
- * The Apollo namespaces a service may carry. Apollo has no read that lists them, so only the default and the namespaces
- * the configuration already names (saved rows, this row's own draft) can be suggested.
+ * The Apollo namespaces a service may carry. Apollo has no read that lists them, so the suggestions are the common names,
+ * the ones pasted into the settings, and the namespaces the configuration already names (saved rows, this row's draft).
  */
 export async function apolloNamespaces(query: string, config: Record<string, unknown>, _ctx: SourceContext,
   row?: Record<string, unknown>): Promise<ChoiceOption[]> {
-  const names: string[] = ['application']
+  const names: string[] = [...APOLLO_NAMESPACE_DEFAULTS]
   const add = (value: unknown): void => {
     const name = text(value)
     if (name && !names.includes(name)) names.push(name)
   }
+  for (const name of splitPresets(config.namespacePresets)) add(name)
   const rows: unknown[] = Array.isArray(config.apollo) ? config.apollo : []
   for (const item of rows) if (item && typeof item === 'object' && !Array.isArray(item)) add((item as Record<string, unknown>).namespace)
   if (row) add(row.namespace)
