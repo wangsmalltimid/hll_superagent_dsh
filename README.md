@@ -53,22 +53,45 @@ cp profile/cordis.patch.yml.example ~/.dsh/profiles/superagent/cordis.patch.yml
 
 ## 两个插件
 
+这两个插件彼此独立，可以只用其中一个；它们共享同一个 DSH profile 与模型配置。
+
 ### HLL Superagent（`dsh-hll-superagent`）
 
-左侧栏「HLL Superagent」入口，把外部信号变成工单并在独立 Session 中执行：
+**定位**：一个主动式编程智能体。它不等你开对话，而是监听代码平台和聊天工具里的需求，按团队策略判断是否接单，每个请求开一张工单，在独立 Session 和目录里干活，最后把结果回到原对话。
 
-| 来源 | 内容 |
-| --- | --- |
-| GitLab | 账号 Todo、订阅的 Issue/MR 讨论、可选的全局 Issue/MR/评论/流水线 |
-| 飞书 | 群聊 @、私聊、话题回复（需要 `lark-cli` 机器人配置） |
-| Lone | 发布成功/失败（含泳道）、Apollo 配置变更、构建产物（`lone-cli`，只读） |
-| Monitor | 告警触发与恢复（`monitor-cli`，只读） |
+**能接的信号**
 
-来源、策略白名单、接收表、执行器和提示词都在面板里配置。默认 `github-watch` 关闭，GitLab / 飞书 / Lone / Monitor 开启。
+| 来源 | 收到什么 | 需要的 CLI |
+| --- | --- | --- |
+| GitLab | 机器人账号的 Todo（被 @ 或指派）、订阅的 Issue/MR 讨论；可打开全局新 Issue、新 MR、评论、默认分支流水线 | `glab` |
+| 飞书 | 群聊里 @ 机器人、私聊、话题回复 | `lark-cli`（机器人身份） |
+| Lone | 发布成功/失败（含多泳道）、Apollo 配置变更、新的构建产物（只读） | `lone-cli` |
+| Monitor | 告警触发、告警恢复，可按服务和 P0/P1/P2 级别过滤（只读） | `monitor-cli` |
+
+**关键机制**
+
+- **策略先行**：谁能派活、哪些事件能自动成为候选、是否需要人工确认，都写在「策略」里；默认不接任何主动工作。
+- **工单隔离**：每个工单有自己的会话、工作目录和分支，互不干扰；失败、阻塞、等待确认都会保留上下文，可继续追问。
+- **结果回写**：GitLab 用评论/MR 回复，飞书用话题回复；Lone/Monitor 这类没有回复通道的事件，结论写进工单报告。
+- **提示词可改**：主 Session 和执行器 Session 的角色说明、团队约定、各来源技能都能在面板里编辑并留版本。
+- **只读边界**：Lone 和 Monitor 来源只查询平台，不会改发布、配置或告警。
+
+**首次使用**：启动后进「来源」配置账号（GitLab 项目 + `glab` 包装脚本、飞书 `lark-cli`、Lone/Monitor 的 CLI 与环境）→ 在「策略」里填白名单与接收表 → 在「执行」里设置工单目录和 prepare 命令 → 发一条消息验证工单流转。
 
 ### Product agents（`dsh-plugin-product-subagents`）
 
-把 Codex、Claude Code 和任意 ACP Agent 变成基于角色的、可续聊的子代理；左侧栏「Agent 状态」面板展示每个 Agent 的可用性、登录检查、运行中/异常状态与最近运行记录。
+**定位**：把本机已有的 Codex、Claude Code 以及任意 ACP Agent（Cursor、Gemini、opencode 等）变成 DSH 里可委派的子代理，让主对话把任务派给它们执行。
+
+**主要能力**
+
+- **角色库**：内置 `general`、`code-review`、`explore`、`debug` 等角色，可按角色限制产品权限和是否允许继续向下委派。
+- **可续聊**：子代理的远程会话持久记录，进程重启或空闲回收后仍能接着原会话继续，而不是从零开始。
+- **权限天花板**：子代理不能派生出权限比自己更高的后代；中继模型始终只是只读传话筒。
+- **三种形态**：同步一次性调用、异步持续委派、以及随时 attach 等待结果。
+- **状态面板**：左侧栏「Agent 状态」列出每个 Agent 的启动命令、是否已注册、登录检查、正在运行的任务数、异常状态、子代理会话和最近运行记录，支持搜索与按状态筛选。
+
+**默认支持**：`claude-code`（`claude`）、`codex`、`acp`（默认 `opencode`，可在配置里加 Cursor、Gemini、CodeBuddy 等）。只有 CLI 检测通过的产品才会被注册，未安装的会在面板里标为「未安装」。
+
 
 ## 依赖与可复现性
 
