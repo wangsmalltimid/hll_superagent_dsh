@@ -25,6 +25,7 @@
     "./gitlab-watch": "./lib/gitlab-watch.js",
     "./lone-watch": "./lib/lone-watch.js",
     "./monitor-watch": "./lib/monitor-watch.js",
+    "./pmis-watch": "./lib/pmis-watch.js",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
   },

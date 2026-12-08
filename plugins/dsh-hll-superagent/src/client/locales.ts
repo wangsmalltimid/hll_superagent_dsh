@@ -470,6 +470,7 @@ const TEXT = {
   'promptPart.skill/gitlab': ['GitLab 技能', 'GitLab skill'],
   'promptPart.skill/lone': ['Lone 平台技能', 'Lone platform skill'],
   'promptPart.skill/monitor': ['Monitor 告警技能', 'Monitor alarm skill'],
+  'promptPart.skill/pmis': ['PMIS 需求技能', 'PMIS story skill'],
   'promptPart.runtime/environment': ['执行环境', 'Execution environment'],
   promptViewEdit: ['编辑', 'Edit'],
   promptViewFull: ['完整提示词', 'Full prompt'],

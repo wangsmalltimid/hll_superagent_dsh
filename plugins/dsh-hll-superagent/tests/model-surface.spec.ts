@@ -24,6 +24,7 @@ import { feishuKind, feishuTrigger } from '../src/sources/feishu.ts'
 import { githubKind } from '../src/sources/github.ts'
 import { loneKind } from '../src/sources/platform/lone/kind.ts'
 import { monitorKind } from '../src/sources/platform/monitor/kind.ts'
+import { pmisKind } from '../src/sources/platform/pmis/kind.ts'
 import { testMachine } from './fixtures/deployment.ts'
 
 type Role = 'orchestrator' | 'worker'
@@ -311,7 +312,7 @@ function failures(): Map<string, string> {
   const tools = { orchestrator: new Set(toolsOf('orchestrator').keys()), worker: new Set(toolsOf('worker').keys()) }
   const registered = (token: string) => tools.orchestrator.has(token) || tools.worker.has(token)
   // Every Source skill ships in every Session, so a variable a skill names only has to be one some kind declares.
-  const declared = [feishuKind, githubKind, loneKind, monitorKind]
+  const declared = [feishuKind, githubKind, loneKind, monitorKind, pmisKind]
     .flatMap(kind => kind.environment?.variables.map(variable => variable.key) ?? [])
   const variables = new Set([...declared,
     ...host.runtime.ticketEnvironment(host.runtime.store.tickets.get(sessions.a)!).map(variable => variable.key)])

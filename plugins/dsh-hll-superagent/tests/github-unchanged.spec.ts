@@ -48,10 +48,10 @@ const INTENDED: readonly string[] = [
 /** The text as that commit had it: without the INTENDED lines, which a prompt holds inside a paragraph, each followed by a space. */
 const upstream = (text: string): string => INTENDED.reduce((result, line) => result.replace(`${line} `, ''), text)
 /**
- * Skills added since that commit on purpose, for every Source: the two platform Sources ship in every Session, so they are
+ * Skills added since that commit on purpose, for every Source: the three platform Sources ship in every Session, so they are
  * taken out of the pinned list and asserted present, exactly as the INTENDED prompt lines are.
  */
-const INTENDED_SKILLS: readonly string[] = ['lone', 'monitor']
+const INTENDED_SKILLS: readonly string[] = ['lone', 'monitor', 'pmis']
 const GITHUB: GithubAccount = { cli: '/opt/agent/gh-agent', login: 'agent-bot', noreply: '7+agent-bot@users.noreply.github.com' }
 const FEISHU: FeishuBot = { cli: '/opt/agent/lark-bot', appId: 'cli_bot', brand: 'feishu', botId: 'ou_bot', name: 'Widgets Bot' }
 /** The Ticket a worker prompt is assembled for, and the pull request comment that started it. */

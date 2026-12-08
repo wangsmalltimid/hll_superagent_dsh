@@ -17,11 +17,16 @@ function packaged(...parts: string[]): { path: string; text: string } {
 }
 function load(name: string) {
   const { path, text } = packaged('skills', `dsh-hll-superagent-${name}`, 'SKILL.md')
-  const match = /^---\nname: ([^\n]+)\ndescription: ([^\n]+)\n---\n\n([\s\S]*)$/.exec(text)
-  if (!match) throw new Error(`Invalid packaged skill: ${path}`)
-  return { name: match[1]!, description: match[2]!, content: match[3]!, path }
+  const [head, ...rest] = text.split('\n\n')
+  const fields = (head ?? '').split('\n')
+  const field = (key: string) => fields.find(line => line.startsWith(`${key}: `))?.slice(key.length + 2).trim()
+  const skill = fields[0] === '---' ? field('name') : undefined
+  const description = field('description')
+  if (!skill || !description || !rest.length) throw new Error(`Invalid packaged skill: ${path}`)
+  return { name: skill, description, content: rest.join('\n\n'), path }
 }
-export const bundledSkills = { feishu: load('feishu'), github: load('github'), gitlab: load('gitlab'), lone: load('lone'), monitor: load('monitor') }
+export const bundledSkills = { feishu: load('feishu'), github: load('github'), gitlab: load('gitlab'), lone: load('lone'), monitor: load('monitor'),
+  pmis: load('pmis') }
 /** True when `name` is a skill packaged with dsh-hll-superagent, the ones of the Sources. */
 export const isBundledSkill = (name: string): name is keyof typeof bundledSkills => Object.hasOwn(bundledSkills, name)
 /**

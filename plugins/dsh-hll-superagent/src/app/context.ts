@@ -12,7 +12,8 @@ export const guides: Readonly<Record<string, string>> = Object.fromEntries(['sub
   .map(name => [name, promptFile(name)]))
 /** Bundled Source skills registered by dsh-hll-superagent; a team may override their text. */
 export const sourceSkills: Readonly<Record<keyof typeof bundledSkills, string>> = { feishu: bundledSkills.feishu.content, github: bundledSkills.github.content,
-  gitlab: bundledSkills.gitlab.content, lone: bundledSkills.lone.content, monitor: bundledSkills.monitor.content }
+  gitlab: bundledSkills.gitlab.content, lone: bundledSkills.lone.content, monitor: bundledSkills.monitor.content,
+  pmis: bundledSkills.pmis.content }
 export const cliNotes = promptFile('cli')
 /** Default text for the team-editable prompt sections (communication, ticket scope, and PR delivery). */
 export const teamDefaults = {

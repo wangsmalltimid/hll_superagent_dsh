@@ -24,7 +24,7 @@ const SkillNameSchema = z.string().regex(SKILL_NAME).refine(name => !(Object.key
 /** The built-in parts a team may override, by key: both roles' parts, the Source skills, and the generated parts' templates. */
 const PART_KEYS = ['runtime/shared', 'runtime/orchestrator', 'runtime/worker', 'runtime/subscriptions', 'runtime/replies',
   'runtime/dispatch', 'runtime/work', 'runtime/admission', 'runtime/handoff/orchestrator', 'runtime/handoff/worker', 'runtime/environment',
-  'runtime/policy', 'runtime/policy/none', 'skill/feishu', 'skill/github', 'skill/gitlab', 'skill/lone', 'skill/monitor'] as const
+  'runtime/policy', 'runtime/policy/none', 'skill/feishu', 'skill/github', 'skill/gitlab', 'skill/lone', 'skill/monitor', 'skill/pmis'] as const
 export type PartKey = typeof PART_KEYS[number]
 /** A team's text for a built-in part, and `base`, the key of the built-in text it was edited from. */
 const OverrideSchema = z.object({ text: z.string(),
@@ -70,10 +70,11 @@ export const builtInParts = (): Readonly<Record<PartKey, BuiltInPart>> => parts 
   'skill/github': { roles: BOTH, text: `${sourceSkills.github}\n\n## CLI usage\n${cliNotes}` },
   // The GitLab skill has its own CLI usage: the notes shared here are about `gh`, which an installation on GitLab does not have.
   'skill/gitlab': { roles: BOTH, text: sourceSkills.gitlab },
-  // The two platform Sources read through their own CLI, which their skills describe themselves; the shared CLI notes are about
-  // gh and lark-cli and would send them to the wrong command.
+  // The three platform Sources read through their own CLI, which their skills describe themselves; the shared CLI notes are
+  // about gh and lark-cli and would send them to the wrong command.
   'skill/lone': { roles: BOTH, text: sourceSkills.lone },
   'skill/monitor': { roles: BOTH, text: sourceSkills.monitor },
+  'skill/pmis': { roles: BOTH, text: sourceSkills.pmis },
 }
 /** The key of a built-in text, which an override's `base` records. */
 export const builtInBase = (text: string): string => key('prompt-built-in', text)
@@ -159,7 +160,7 @@ export class Prompts {
    */
   skills(config: PromptConfig): [string, string][] {
     const team = Object.keys(config.skills).filter(name => !(Object.keys(sourceSkills) as string[]).includes(name))
-    return [...this.feishu() ? ['feishu'] : [], this.gitlab() ? 'gitlab' : 'github', 'lone', 'monitor', ...team]
+    return [...this.feishu() ? ['feishu'] : [], this.gitlab() ? 'gitlab' : 'github', 'lone', 'monitor', 'pmis', ...team]
       .map(name => [name, composeSkill(config, name)])
   }
   current(): PromptVersion {

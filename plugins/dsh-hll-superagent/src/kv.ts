@@ -73,4 +73,9 @@ export const KV = {
     build: family<{ ids: string[] }, [instance: string, appid: string]>('lone-build:') },
   /** Monitor Source, per instance and query scope: the alarm statuses last seen in that scope's window. */
   monitor: { alarms: family<{ statuses: Record<string, string> }, [instance: string, scope: string]>('monitor-alarms:') },
+  /**
+   * PMIS Source, per instance and story: the status last seen for one story, and what PMIS calls it. A story with no record yet
+   * is a baseline read, which receives nothing.
+   */
+  pmis: { status: family<{ status: string; statusName: string }, [instance: string, story: string]>('pmis-status:') },
 }

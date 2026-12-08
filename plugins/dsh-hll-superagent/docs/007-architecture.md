@@ -383,12 +383,14 @@ Some generic modules still refer directly to a Source:
 | `src/sources/feishu-read.ts` | The `feishu/` reads of a Trigger's message, its root, parent and topic, and `feishuThreadContext`, which gives them to assessments with their images |
 | `src/sources/admission-context.ts` | The bounded window an assessment starts from: the first pages of a Trigger's Thread, read through its kind, and the messages around the Trigger |
 | `src/sources/feishu-image.ts` | Reads a Feishu message's image as an attachment for the assessing Session |
-| `src/sources/platform/cli.ts` | The platform Sources' CLI transport: `runJson` runs `lone-cli` or `monitor-cli` and parses the JSON it prints, and a non-JSON answer fails without naming the arguments, which name services |
+| `src/sources/platform/cli.ts` | The platform Sources' CLI transport: `runJson` runs `lone-cli`, `monitor-cli` or `pmis-cli` and parses the JSON it prints, and a non-JSON answer fails without naming the arguments, which name services |
 | `src/sources/platform/round.ts` | What one platform polling round did, `PlatformRound`, and `roundError`, the one error a round raises once every target was read, so a failing target does not stop the others |
 | `src/sources/platform/supervise.ts` | `supervise`: one polling loop per enabled instance of a platform Source kind, re-read from the settings on a timer, with `PlatformTuning` and `PlatformWatch` |
 | `src/sources/platform/lone/kind.ts`, `poll.ts`, `read.ts`, `trigger.ts` | The Lone Source kind: the `lone-cli` configuration and its admission rows, one polling round of releases, Apollo namespaces and build artifacts against their baselines, its reads, and its senderless Triggers |
 | `src/sources/platform/monitor/kind.ts`, `poll.ts`, `read.ts`, `trigger.ts` | The Monitor Source kind: the `monitor-cli` configuration and its admission rows, one polling round of an alarm window against its baseline, its reads, and its alarm and recovery Triggers |
-| `src/sources/lone-watch.ts`, `monitor-watch.ts` | The plugin entries of the two platform Sources, exported as `./lone-watch` and `./monitor-watch` |
+| `src/sources/platform/pmis/kind.ts`, `poll.ts`, `read.ts`, `mcp.ts`, `credentials.ts`, `trigger.ts` | The PMIS Source kind: the `pmis-cli` configuration and its admission rows, the story id or detail URL a row accepts, the people whose stories it watches, one polling round of the watched stories' statuses against their baselines, its reads through the CLI and, for the stories those people take part in, one MCP session per round (`tools/call` for `query_story` over SSE), the address and token that session opens with (the Source's own settings, otherwise the `pmis-mcp` server of this machine's Qoder MCP config), and its status Triggers |
+| `skills/dsh-hll-superagent-pmis/SKILL.md` | The PMIS Source's skill: reading one story's detail through `pmis-cli` read-only, what `status` and the planned dates mean, and that the Source has no reply channel to deliver with a comment |
+| `src/sources/lone-watch.ts`, `monitor-watch.ts`, `pmis-watch.ts` | The plugin entries of the three platform Sources, exported as `./lone-watch`, `./monitor-watch` and `./pmis-watch` |
 | `src/client/index.tsx` | The client plugin entry: the sidebar entry, the main panel and the page in DeepSeek Harness's Plugin Manager |
 | `src/client/app.tsx` | The panel: header, search, glossary, tabs and the page of the current route |
 | `src/client/provider.tsx` | What every page reads from its host: copy, calls, navigation, notices, the state poll, and `restart`, which reads the state quickly while dsh-hll-superagent restarts |
@@ -412,7 +414,7 @@ Some generic modules still refer directly to a Source:
 | `src/client/locales.ts` | All copy in both languages, and the glossary of [001 Domain model](001-domain.md) |
 | `src/client/client.css`, `css.d.ts` | The panel's stylesheet, loaded as text |
 
-`src/sources/github.ts`, `gitlab.ts` and `feishu.ts` are also the entries of the three chat and code-host Source plugins, built by `tsdown.config.ts` and exported in `package.json` as `./github-watch`, `./gitlab-watch` and `./feishu-watch`; `src/sources/lone-watch.ts` and `monitor-watch.ts` are the entries of the two platform Sources, exported as `./lone-watch` and `./monitor-watch`. The bundle's `cordis.patch.yml` inserts the main plugin and all five Source plugins.
+`src/sources/github.ts`, `gitlab.ts` and `feishu.ts` are also the entries of the three chat and code-host Source plugins, built by `tsdown.config.ts` and exported in `package.json` as `./github-watch`, `./gitlab-watch` and `./feishu-watch`; `src/sources/lone-watch.ts`, `monitor-watch.ts` and `pmis-watch.ts` are the entries of the three platform Sources, exported as `./lone-watch`, `./monitor-watch` and `./pmis-watch`. The bundle's `cordis.patch.yml` inserts the main plugin and all six Source plugins.
 
 ## Tests
 
@@ -426,7 +428,7 @@ Some generic modules still refer directly to a Source:
 | `tests/pulls.spec.ts` | The pull requests a Ticket follows, read from the Thread keys of either code host |
 | `tests/github-unchanged.spec.ts` | What a GitHub deployment assembles, with and without Feishu, against what the upstream prototype assembled before the GitLab Source: the prompts of both roles, the skills, the resolved deployment with the git configuration and shims written for it, and what `status` prints; `fixtures/github-prompts.json` holds the values measured at commit 6337fc8, which a failing test never changes |
 | `tests/gitlab.spec.ts` | GitLab notes, Issue and merge request bodies and pipelines as Triggers, GitLab addresses, the Channel's notes, the merge request rules, and the GitLab Source: its settings, variables, polls, reads and health |
-| `tests/platform-lone.spec.ts`, `tests/platform-monitor.spec.ts` | The two platform Sources: what `lone-cli` and `monitor-cli` print becomes senderless Triggers, each kind's switches decide which admission rows it offers, and one polling round reads every target against its baseline |
+| `tests/platform-lone.spec.ts`, `tests/platform-monitor.spec.ts`, `tests/platform-pmis.spec.ts` | The three platform Sources: what `lone-cli`, `monitor-cli` and `pmis-cli` print becomes senderless Triggers, each kind's switches decide which admission rows it offers, and one polling round reads every target against its baseline |
 | `tests/commands.spec.ts` | CLI calls as the deployment's accounts, the Channels' answers, and the GitHub calls scoped to the repository and the GitLab calls scoped to the project |
 | `tests/feishu-read.spec.ts`, `tests/github-read.spec.ts` | Feishu and GitHub reads |
 | `tests/admission-context.spec.ts`, `tests/feishu-image.spec.ts` | The Thread window of assessments, and Feishu image reads |

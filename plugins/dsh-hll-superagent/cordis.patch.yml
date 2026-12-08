@@ -22,6 +22,10 @@
       name: dsh-hll-superagent/lone-watch
     - id: dsh-hll-superagent-monitor
       name: dsh-hll-superagent/monitor-watch
+    # The PMIS Source reads through pmis-cli, which needs an account logged in on this machine (`pmis-cli auth login`); it is
+    # registered enabled and idle until its own switch and stories are configured.
+    - id: dsh-hll-superagent-pmis
+      name: dsh-hll-superagent/pmis-watch
 
     # The agent preset of every Executor Session (WORKER_PRESET in src/app/sessions.ts); the main Session has its own, below.
     # It is DSH's `standard` preset with only what a worker needs, and a shell whose foreground command moves to a background job

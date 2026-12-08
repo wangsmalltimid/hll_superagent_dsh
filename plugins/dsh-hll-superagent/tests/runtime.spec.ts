@@ -1051,7 +1051,7 @@ it('runs with the GitHub Source plugin disabled: a GitLab deployment sets up, bu
   expect(variables).toMatchObject({ DSH_HLL_SUPERAGENT_GITLAB_PROJECT: 'acme/widgets', DSH_HLL_SUPERAGENT_GITLAB_ACCOUNT: 'agent.bot',
     DSH_HLL_SUPERAGENT_GITLAB_COMMIT_EMAIL: 'agent@example.com', DSH_HLL_SUPERAGENT_GITLAB_IID: '', DSH_HLL_SUPERAGENT_GITLAB_MR_HEAD: '' })
   expect(Object.keys(variables).filter(name => name.includes('GITHUB'))).toEqual([])
-  expect(next.prompts.skills(next.prompts.current().config).map(([name]) => name)).toEqual(['feishu', 'gitlab', 'lone', 'monitor'])
+  expect(next.prompts.skills(next.prompts.current().config).map(([name]) => name)).toEqual(['feishu', 'gitlab', 'lone', 'monitor', 'pmis'])
   // The report tool names the agent's GitLab account, and the read tool offers the GitLab originals in place of GitHub's.
   const report = tools.get(sessionId)!.get('hll_orchestrator_report') as unknown as { parameters: { properties: { pr_number: { description: string } } } }
   expect(report.parameters.properties.pr_number.description).toContain('one by agent.bot from a branch named after this ticket')

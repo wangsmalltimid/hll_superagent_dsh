@@ -120,13 +120,14 @@ it('registers the built-in Source skills, Feishu only with a Feishu bot, before 
   withStore(store => {
     const config = { ...defaultPrompts(), skills: { release: 'Tag releases.' } }
     const skills = promptsOf(store).skills(config)
-    expect(skills.map(([name]) => name)).toEqual(['feishu', 'github', 'lone', 'monitor', 'release'])
+    expect(skills.map(([name]) => name)).toEqual(['feishu', 'github', 'lone', 'monitor', 'pmis', 'release'])
     expect(skills[1]![1]).toContain('## CLI usage')
-    expect(skills[4]![1]).toBe('Tag releases.')
-    // The two platform Sources ship in every Session, so their skills follow the code host's and precede the team's.
+    expect(skills[5]![1]).toBe('Tag releases.')
+    // The three platform Sources ship in every Session, so their skills follow the code host's and precede the team's.
     expect(skills[2]![1]).toBe(builtInParts()['skill/lone'].text)
     expect(skills[3]![1]).toBe(builtInParts()['skill/monitor'].text)
-    expect(new Prompts(store, () => 100000, variables, () => false).skills(config).map(([name]) => name)).toEqual(['github', 'lone', 'monitor', 'release'])
+    expect(skills[4]![1]).toBe(builtInParts()['skill/pmis'].text)
+    expect(new Prompts(store, () => 100000, variables, () => false).skills(config).map(([name]) => name)).toEqual(['github', 'lone', 'monitor', 'pmis', 'release'])
   })
 })
 
@@ -135,9 +136,9 @@ it('offers the GitLab skill only on a GitLab deployment, in place of the GitHub 
     const config = { ...defaultPrompts(), skills: { release: 'Tag releases.' } }
     const skills = (feishu: boolean, gitlab: boolean) => new Prompts(store, () => 100000, variables, () => feishu, () => gitlab).skills(config)
     const names = (feishu: boolean, gitlab: boolean) => skills(feishu, gitlab).map(([name]) => name)
-    expect(names(true, false)).toEqual(['feishu', 'github', 'lone', 'monitor', 'release'])
-    expect(names(false, true)).toEqual(['gitlab', 'lone', 'monitor', 'release'])
-    expect(names(true, true)).toEqual(['feishu', 'gitlab', 'lone', 'monitor', 'release'])
+    expect(names(true, false)).toEqual(['feishu', 'github', 'lone', 'monitor', 'pmis', 'release'])
+    expect(names(false, true)).toEqual(['gitlab', 'lone', 'monitor', 'pmis', 'release'])
+    expect(names(true, true)).toEqual(['feishu', 'gitlab', 'lone', 'monitor', 'pmis', 'release'])
     // The skill maps GitHub's words to GitLab's and gives the commands: `glab api` only, never the high-level ones.
     const gitlab = skills(false, true)[0]![1]
     expect(gitlab).toContain('a pull request (PR) is a merge request (MR)')
