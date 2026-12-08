@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Product agents",
+    "description": "将任务委派给 Codex、Claude Code 和已配置的 ACP Agent。点击左侧「Agent 状态」查看支持的 Agent、启动时的可用性检查、子 Agent 会话和最近运行。登录文件存在不代表凭据有效；运行记录在插件重启后清空。"
+  }
+}

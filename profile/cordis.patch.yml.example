@@ -1,0 +1,35 @@
+# Machine configuration for the `superagent` profile.
+# Copy to ~/.dsh/profiles/superagent/cordis.patch.yml before running install.sh,
+# then adjust the port and the model provider to this machine.
+- id: webserver
+  config:
+    host: 127.0.0.1
+    port: 3082
+
+# Welcome notice version; a newer value shows the notice again.
+- id: ui-settings-general
+  name: "@deepseek-ai/dsh-client-ui-settings-general"
+  config:
+    welcomeNoticeVersion: 2026-09-28.1
+
+# Model provider example. Replace the placeholder with the deployment's own
+# provider, or configure it in Settings > Models after the first start.
+# - id: llm-pi-ai
+#   name: "@deepseek-ai/dsh-llm-pi-ai"
+#   config:
+#     providers:
+#       default:
+#         displayName: Default
+#         apiKeyEnv: DEEPSEEK_API_KEY
+#         api: openai-responses
+#         baseURL: https://api.example.com/v1
+#         models:
+#           - id: default-chat
+#             name: default-chat
+
+# Default model of new Sessions; remove to let the UI choose.
+# - id: agent-default-model
+#   config:
+#     model:
+#       provider: default
+#       model: default-chat

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Product agents",
+    "description": "Delegate to Codex, Claude Code and configured ACP agents. Open Agent status in the left sidebar to view supported agents, startup availability checks, active child sessions and recent runs. Login files do not guarantee valid credentials; run history resets when the plugin restarts."
+  }
+}

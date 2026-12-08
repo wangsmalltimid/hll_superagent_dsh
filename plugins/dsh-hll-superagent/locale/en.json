@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "HLL Superagent",
+    "description": "Watch one repository on a self-hosted GitLab or GitHub, and optionally Feishu chats; turn authorized requests into Tickets, and execute each in its own DSH Session."
+  }
+}
