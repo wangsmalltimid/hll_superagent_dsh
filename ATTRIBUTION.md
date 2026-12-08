@@ -1,7 +1,29 @@
-MIT License
+# Attribution
 
-Copyright (c) 2026 DeepSeek Harness Team
-Copyright (c) 2026 hll-superagent contributors
+This repository redistributes two MIT-licensed DSH plugins. The standalone
+`LICENSE` files and READMEs were removed from the plugin directories; the
+copyright notices and the license text they carried are preserved here, as the
+MIT license requires a redistribution to include them.
+
+## `plugins/dsh-hll-superagent`
+
+A fork of **open-superagent**, which is itself based on the DeepSeek Harness
+Team's `dsh-superagent-prototype`.
+
+- Upstream project: https://github.com/deepseek-ai/dsh-superagent-prototype
+- Community fork: https://github.com/chunonesoft/open-superagent
+- Copyright (c) DeepSeek Harness Team and the open-superagent contributors
+- License: MIT
+
+## `plugins/dsh-plugin-product-subagents`
+
+- Upstream project: https://github.com/shaokeyibb/dsh-plugin-product-subagents
+- Copyright (c) the dsh-plugin-product-subagents authors
+- License: MIT
+
+## MIT License
+
+Copyright (c) the respective authors named above.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

@@ -15,6 +15,7 @@ deps/
 profile/
   cordis.patch.yml.example       # profile 机器配置示例（端口、模型等）
 install.sh                       # 一键安装
+ATTRIBUTION.md                   # 上游项目与 MIT 许可声明
 ```
 
 两个插件目录都带有构建产物（`lib/`）和 `package-lock.json`，无需重新构建即可安装；需要跑测试或改代码时再安装开发依赖。
@@ -84,5 +85,6 @@ cd plugins/dsh-plugin-product-subagents && npm ci --ignore-scripts && npm test
 
 ## 说明
 
-- 两个插件均为 MIT 许可，来源见各自目录内的 `LICENSE`。
+- 两个插件均为 MIT 许可。插件目录内不再附带独立的 README/LICENSE 等说明文件，上游来源与许可文本统一保留在根目录的 `ATTRIBUTION.md`。
+- 插件目录里只保留安装和运行所需的内容（`lib/`、`prompts/`、`skills/`、`locale/`、`roles/`、`package.json`、`cordis.patch.yml`、依赖清单），开发文档与测试仍在各自目录中。
 - HLL Superagent 的工单执行器在 `danger-full-access` 下工作，请按需隔离运行账号；Lone/Monitor 来源只读，不会修改平台数据。

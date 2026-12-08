@@ -32,7 +32,6 @@
     "lib",
     "cordis.patch.yml",
     "locale/*.json",
-    "README.md",
     "prompts",
     "skills"
   ],
