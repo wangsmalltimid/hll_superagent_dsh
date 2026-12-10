@@ -18,11 +18,12 @@ class DeploymentTests(unittest.TestCase):
         self.base = Path(self.temp.name)
         self.repo = self.base / "checkout"
         self.repo.mkdir()
-        for name in ("install.sh", "start.sh"):
+        for name in ("install.sh", "start.sh", "deploy.sh"):
             shutil.copy2(ROOT / name, self.repo / name)
         archive = self.repo / "vendor/deepseek-ai-dsh-0.2.2-rc.5.tgz"
         archive.parent.mkdir()
         archive.write_bytes(b"fixture: never installed")
+        shutil.copytree(ROOT / "vendor/qbox-api", self.repo / "vendor/qbox-api")
         for plugin, files in {
             "dsh-hll-superagent": ["lib/index.js", "lib/client.js", "lib/company-runner.js"],
             "dsh-plugin-product-subagents": ["lib/index.js", "client.js"],
@@ -63,7 +64,7 @@ with open(os.environ["CALL_LOG"], "a") as out:
 sys.exit(91)  # no test may perform a package installation
 ''')
         self.make_cli("node", '''import os, sys
-if sys.argv[1] == "-e":
+if sys.argv[1] == "-e" and "process.versions.node" in sys.argv[2]:
     sys.exit(1 if os.environ.get("MOCK_OLD_NODE") else 0)
 os.execv(os.environ["REAL_NODE"], [os.environ["REAL_NODE"], *sys.argv[1:]])
 ''')
@@ -179,6 +180,60 @@ dsh.chmod(0o755)
         self.assertNotEqual(self.run_script("install.sh").returncode, 0)
         self.assertNotEqual(self.run_script("start.sh").returncode, 0)
         self.assertEqual(self.calls(), [])
+
+
+    # ------------------------------------------------------------------
+    # deploy.sh: the macOS one-click path
+    # ------------------------------------------------------------------
+    @unittest.skipUnless(sys.platform == "darwin", "deploy.sh targets macOS")
+    def test_deploy_dry_run_changes_nothing(self):
+        result = self.run_script("deploy.sh", "--dry-run", "--skip-cli")
+        self.assert_success(result)
+        self.assertIn("HLL Superagent", result.stdout)
+        self.assertIn("[dry-run] nohup dsh", result.stdout)
+        self.assertEqual(self.calls(), [])
+        self.assertFalse(self.home.exists())
+        self.assertFalse((self.base / "user home").exists())
+
+    @unittest.skipUnless(sys.platform == "darwin", "deploy.sh targets macOS")
+    def test_deploy_installs_vendored_qbox_gateway(self):
+        home = self.base / "user home"
+        self.assert_success(self.run_script("deploy.sh", "--skip-cli", "--skip-dsh", "--no-start"))
+        gateway = home / ".local/share/qbox-api"
+        self.assertTrue((gateway / "cli.mjs").is_file())
+        self.assertTrue((gateway / "proto/request.mjs").is_file())
+        launcher = home / ".local/bin/qbox-api"
+        self.assertTrue(launcher.is_file())
+        self.assertTrue(os.access(launcher, os.X_OK))
+        config = json.loads((home / ".config/qbox-api/config.json").read_text())
+        self.assertEqual(config["port"], 8317)
+        self.assertTrue(config["keyFile"].endswith(".config/qbox-api/api-key"))
+        self.assertTrue((home / "Library/LaunchAgents/local.qbox-api.plist").is_file())
+        self.assertFalse(any(call["cli"] == "npm" for call in self.calls()))
+
+    @unittest.skipUnless(sys.platform == "darwin", "deploy.sh targets macOS")
+    def test_deploy_keeps_existing_gateway_config(self):
+        home = self.base / "user home"
+        config = home / ".config/qbox-api/config.json"
+        config.parent.mkdir(parents=True)
+        config.write_text('{"port": 9999, "custom": true}')
+        self.assert_success(self.run_script("deploy.sh", "--skip-cli", "--skip-dsh", "--no-start"))
+        self.assertEqual(json.loads(config.read_text()), {"port": 9999, "custom": True})
+
+    @unittest.skipUnless(sys.platform == "darwin", "deploy.sh targets macOS")
+    def test_deploy_skips_clis_already_on_path(self):
+        for name in ("hll-sso", "lapi-cli", "monitor-cli", "lone-cli", "dms-cli",
+                     "qbox-cli", "jaf-cli", "lark-cli", "glab", "brew"):
+            self.make_cli(name, "import sys\nsys.exit(0)\n")
+        result = self.run_script("deploy.sh", "--skip-dsh", "--no-start")
+        self.assert_success(result)
+        self.assertFalse(any(call["cli"] == "npm" for call in self.calls()))
+        self.assertNotIn("未完成", result.stdout)
+
+    def test_deploy_rejects_unknown_option(self):
+        result = self.run_script("deploy.sh", "--nope")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unknown option", result.stderr)
 
 
 if __name__ == "__main__":

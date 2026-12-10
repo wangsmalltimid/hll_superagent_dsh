@@ -10,11 +10,13 @@ plugins/
   dsh-plugin-product-subagents/  # Product agents：Codex / Claude Code / ACP 子代理 + 状态面板
 vendor/
   deepseek-ai-dsh-0.2.2-rc.5.tgz # 当前使用的 DSH 发行包（npm 原始 tarball）
+  qbox-api/                      # 本机 QBox API 网关（~92KB node 源码，随仓库分发）
 deps/
   dsh-package.json               # DSH 的依赖声明快照
 profile/
   cordis.patch.yml.example       # profile 机器配置示例（端口、模型等）
-install.sh                       # 一键安装（不重置已有 profile）
+deploy.sh                        # 一键部署：CLI + DSH + 插件 + 网关 + 启动 + 体检（macOS）
+install.sh                       # 只装 DSH 与插件（不重置已有 profile）
 start.sh                         # 默认启动同一公司 profile 并打开浏览器
 tests/test_deployment.py         # 临时目录与模拟 CLI 的部署测试
 ATTRIBUTION.md                   # 上游项目与 MIT 许可声明
@@ -24,13 +26,41 @@ ATTRIBUTION.md                   # 上游项目与 MIT 许可声明
 
 ## 环境要求
 
-- macOS 或 Linux
+- macOS 或 Linux（`deploy.sh` 只支持 macOS；`install.sh` / `start.sh` 仍可在 Linux 上用）
 - Node.js `>= 24.9.0`（DSH 0.2.2-rc.5 的要求）
 - npm（首次安装 DSH）与 pnpm（`dsh plugin add` 使用的包管理器）
-- 公司模型：已安装并运行的官方 QBox 客户端和本机 QBox API 网关，网关配置位于 `~/.config/qbox-api/config.json`；本仓库不安装或启动这个独立网关
-- 平台来源所需的 CLI（按需）：`glab`、`lark-cli`、`lone-cli`、`monitor-cli`
+- 公司模型：官方 QBox 客户端（[qbox.huolala.work](https://qbox.huolala.work/) 下载）与本机 QBox API 网关；`deploy.sh` 会从 `vendor/qbox-api/` 安装并注册这个网关，装好后还需要在 QBox 窗口完成一次登录
+- 公司 npm registry 可达（装 CLI 用）：`https://registry-npm-next.huolala.work`
+- 平台来源所需的 CLI（按需）：`glab`、`lark-cli`、`lone-cli`、`monitor-cli`；`deploy.sh` 会一次装齐
 
-## 一键安装
+## 一键部署（推荐，macOS）
+
+```bash
+git clone https://github.com/wangsmalltimid/hll_superagent_dsh.git
+cd hll_superagent_dsh
+./deploy.sh
+```
+
+一条命令依次完成：
+
+1. **公司 CLI**：`hll-sso`、`lapi-cli`、`monitor-cli`、`lone-cli`、`dms-cli`、`qbox-cli`、`jaf-cli`（公司 registry）+ `lark-cli`（公网 npm）+ `glab`（brew）。已存在的命令默认跳过，`--force` 强制重装；单个失败只记录，不中断后续步骤。
+2. **DSH 与插件**：调用 `install.sh`，用仓库 tarball 装 DSH 0.2.2-rc.5、先挂载 Web bundle、再把两个插件复制成新的独立目录挂到 `superagent` profile（不重建 profile、不覆盖已有配置）。
+3. **QBox API 网关**：把 `vendor/qbox-api/` 装到 `~/.local/share/qbox-api`，生成 `~/.local/bin/qbox-api` 启动器、`~/.config/qbox-api/config.json`（已存在则保留）和 LaunchAgent `local.qbox-api`，然后启动并尝试刷新登录态。缺 `Quantum Box.app` 时给出下载地址。
+4. **启动与体检**：后台启动 `dsh --profile superagent --no-open`，等端口就绪，再请求 `/hll-superagent/company/status` 打印 `phase` 和“几项已就绪”，最后汇总未完成项。
+
+常用开关：
+
+```bash
+./deploy.sh --dry-run        # 只打印每一步，不改机器
+./deploy.sh --skip-cli       # 不碰公司 CLI
+./deploy.sh --skip-dsh       # 只装网关
+./deploy.sh --no-start       # 装完不启动
+./deploy.sh --force          # 重装已存在的 CLI
+```
+
+脚本可重复执行：已存在的命令跳过、已有 `config.json` 保留、每次安装生成新的插件副本，端口已监听时直接复用。
+
+## 最小安装（只要 DSH 与插件）
 
 ```bash
 git clone https://github.com/wangsmalltimid/hll_superagent_dsh.git
@@ -43,7 +73,7 @@ cd hll_superagent_dsh
 # 无桌面环境：./start.sh --no-open
 ```
 
-脚本会：
+`install.sh` 会：
 
 1. 校验 Node 与发布产物。若没有 `dsh`，用仓库 tarball 全局安装 DSH 0.2.2-rc.5；已有其他版本则明确报错，不擅自替换全局安装。
 2. **先挂载官方 Web bundle**，让新的自定义 profile 同时具备 base 和 Web/UI/模型设置服务；只添加外置插件的新 profile 默认只有 base，不足以运行此界面。
@@ -54,7 +84,7 @@ cd hll_superagent_dsh
 
 浏览器全局公司服务组件读取状态后，会自动通过 DSH 的设置与凭据服务接入七个公司模型；首次成功接入为新会话选择 `hll-qbox / gpt-6.1-sol`，已有会话和之后修改的默认模型保留。**不需要手动在 DSH「模型设置」填写提供方或 API Key。**
 
-这不等于干净机器无需 QBox 准备：必须先安装并运行官方 QBox 与独立本机 QBox API 网关（不在本仓库中），且提供有效的 `~/.config/qbox-api/config.json`。未安装、服务不可达或登录失效会在「公司服务」显示；公司登录由本人在官方窗口完成。飞书 OAuth 与 GitLab PAT 仍是独立授权，不能由公司 SSO 替代。
+这不等于干净机器无需 QBox 准备：官方 QBox 客户端仍需自行安装（[qbox.huolala.work](https://qbox.huolala.work/)）并完成一次登录。本机 QBox API 网关由 `deploy.sh` 从 `vendor/qbox-api/` 安装、生成配置并注册 LaunchAgent；`install.sh` 不做这一步，只用它时仍须自备一个可达的 `~/.config/qbox-api/config.json`。未安装、服务不可达或登录失效会在「公司服务」显示；公司登录由本人在官方窗口完成。飞书 OAuth 与 GitLab PAT 仍是独立授权，不能由公司 SSO 替代。
 
 自定义端口时可参考 `profile/cordis.patch.yml.example`，只把需要的行合并到 `~/.dsh/profiles/<profile>/cordis.patch.yml`，不要覆盖已有文件。公司认证管理要求 `webserver.host: 127.0.0.1`。安装与启动均支持 `PROFILE`、`DSH_HOME`；安装另支持 `PLUGIN_HOME`、`STATE_DIR`。重复安装保留旧副本以便恢复，可能增加磁盘占用。发布产物缺失时安装立即失败，不安装开发依赖或临时构建。
 
