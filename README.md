@@ -33,6 +33,22 @@ ATTRIBUTION.md                   # 上游项目与 MIT 许可声明
 - 公司 npm registry 可达（装 CLI 用）：`https://registry-npm-next.huolala.work`
 - 平台来源所需的 CLI（按需）：`glab`、`lark-cli`、`lone-cli`、`monitor-cli`；`deploy.sh` 会一次装齐
 
+## 同事快速接入（一条命令，推荐）
+
+```bash
+git clone https://github.com/wangsmalltimid/hll_superagent_dsh.git
+cd hll_superagent_dsh
+./setup.sh
+```
+
+面向零配置的新同学，在 `deploy.sh` 之上补齐从零到可用的全部环节：
+
+1. **自动下载安装**：Node.js（缺失或过旧时自动装/引导装）、Quantum Box.app（自动拉取最新安装包装进 /Applications，解除隔离属性），以及 `deploy.sh` 的全部内容（公司 CLI / DSH / 插件 / QBox API 网关）。
+2. **授权处自动弹窗**：自动打开 Quantum Box 窗口完成公司账号登录（脚本轮询等待登录态 active，最长 5 分钟）；部署完成后自动打开 DSH 页面，指引完成公司 SSO 授权。
+3. **自动验证**：网关在线 → 登录态 active → 模型列表（7 个公司模型）→ 真实调用 `gpt-6.1-sol` 验证（预期回复 OK），全部通过才输出接入完成。
+
+可重复运行（已装步骤自动跳过）；`./setup.sh --dry-run` 只打印动作不改机器，其余开关透传给 `deploy.sh`。
+
 ## 一键部署（推荐，macOS）
 
 ```bash
