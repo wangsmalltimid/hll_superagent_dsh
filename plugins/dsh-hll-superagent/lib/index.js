@@ -10897,6 +10897,17 @@ const nativeBrowser = /* @__PURE__ */ new Set([
 	"dms-cli",
 	"hll-sso"
 ]);
+/**
+* lapi-cli, monitor-cli and lone-cli read the same `hll-cli` Keychain entry
+* (`sso-token:<env>`), so one browser SSO login authenticates all three.
+* dms-cli keeps its own long-lived account token and is therefore not in this group.
+*/
+const SHARED_SSO_CLIS = [
+	"lapi-cli",
+	"monitor-cli",
+	"lone-cli"
+];
+const SHARED_SSO = new Set(SHARED_SSO_CLIS);
 function cliStatus(result) {
 	const state = !result.available ? "missing" : result.status === "authenticated" ? "ready" : result.status === "unauthenticated" ? "login_required" : "error";
 	return {
@@ -11057,10 +11068,16 @@ var CompanyServices = class {
 		const task = (async () => {
 			const qbox = await this.deps.qbox.status();
 			if (qbox.state !== "ready" && qbox.state !== "missing") await this.deps.qbox.openLogin().catch(() => {});
-			const installed = await this.deps.cli.discover();
-			for (const info of installed) {
+			const available = (await this.deps.cli.discover()).filter((info) => info.available && info.supportsLogin);
+			const needsLogin = (id) => this.current.services.find((item) => item.id === id)?.state !== "ready";
+			const shared = SHARED_SSO_CLIS.filter((id) => available.some((info) => info.id === id));
+			if (shared.length > 0 && shared.some(needsLogin)) {
+				if ((await this.deps.cli.openLogin(shared[0]).catch(() => void 0))?.status === "authenticated") for (const id of SHARED_SSO_CLIS) this.rejected.delete(id);
+			}
+			if (this.stopped) return;
+			for (const info of available) {
 				if (this.stopped) break;
-				if (!info.available || !info.supportsLogin) continue;
+				if (SHARED_SSO.has(info.id) || !needsLogin(info.id)) continue;
 				if ((await this.deps.cli.openLogin(info.id).catch(() => void 0))?.status === "authenticated") this.rejected.delete(info.id);
 			}
 			if (this.stopped) return;
@@ -11080,7 +11097,7 @@ var CompanyServices = class {
 		if (service === "all") return this.loginAll();
 		if (this.logins.has("all")) return this.status();
 		if (!this.current.services.find((item) => item.id === service)?.login) throw new Error("此服务使用独立授权，请按状态说明完成登录");
-		const group = ["lapi-cli", "monitor-cli"].includes(service) ? "company-sso" : service;
+		const group = SHARED_SSO.has(service) ? "shared-sso" : service;
 		if (this.logins.has(group)) return this.status();
 		this.current = {
 			...this.current,
@@ -11092,7 +11109,7 @@ var CompanyServices = class {
 				const result = await this.deps.cli.openLogin(service);
 				if (result.status === "error" || result.status === "unsupported" || result.status === "unauthenticated") throw new Error(result.message);
 			}
-			if (group === "company-sso") for (const id of ["lapi-cli", "monitor-cli"]) this.rejected.delete(id);
+			if (SHARED_SSO.has(service)) for (const id of SHARED_SSO_CLIS) this.rejected.delete(id);
 			else this.rejected.delete(service);
 		})().catch(() => {
 			const services = this.current.services.map((item) => item.id === service ? {

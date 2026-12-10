@@ -107,19 +107,21 @@ describe('company authentication service coordination', () => {
     services.stop();
   });
 
-  it('retains live business rejection until that integration is reauthenticated', async () => {
+  it('clears a business rejection for the shared SSO group but not for an independent token', async () => {
     const { services, cli } = fixture();
     await services.refresh();
     services.requireLogin('dms-cli');
     services.requireLogin('lone-cli');
     services.requireLogin('monitor-cli');
+    // One Keychain-backed login re-authenticates lapi-cli, monitor-cli and lone-cli together.
     services.login('lapi-cli');
     await vi.waitFor(() => expect(cli.discover.mock.calls.length).toBeGreaterThan(1));
     await services.refresh();
     const states = Object.fromEntries(services.status().services.map(service => [service.id, service.state]));
     expect(states['monitor-cli']).toBe('ready');
+    expect(states['lone-cli']).toBe('ready');
+    // DMS owns a long-lived account token and keeps its own rejection.
     expect(states['dms-cli']).toBe('login_required');
-    expect(states['lone-cli']).toBe('login_required');
     services.stop();
   });
 
@@ -162,7 +164,7 @@ describe('company authentication service coordination', () => {
     services.stop();
   });
 
-  it('runs login all serially through each supported installed CLI and coalesces extra login clicks', async () => {
+  it('runs one shared SSO login plus the independent DMS login serially, coalescing extra clicks', async () => {
     const { services, cli } = fixture(false);
     await services.refresh();
     const first = deferred<CompanyCliResult>();
@@ -181,7 +183,9 @@ describe('company authentication service coordination', () => {
     expect(cli.openLogin.mock.calls[0]?.[0]).toBe('lapi-cli');
     first.resolve(result('lapi-cli'));
     await vi.waitFor(() => expect(services.status().phase).not.toBe('refreshing'));
-    expect(cli.openLogin.mock.calls.map(call => call[0])).toEqual(ids);
+    // lapi-cli, monitor-cli and lone-cli share one Keychain token, so they cost one window;
+    // dms-cli keeps its own account token and is the only other login.
+    expect(cli.openLogin.mock.calls.map(call => call[0])).toEqual(['lapi-cli', 'dms-cli']);
     expect(peak).toBe(1);
     services.stop();
   });

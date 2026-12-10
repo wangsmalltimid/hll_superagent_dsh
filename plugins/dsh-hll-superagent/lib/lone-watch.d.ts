@@ -3,7 +3,7 @@ import { Context } from "@deepseek-ai/cordis";
 //#region src/sources/lone-watch.d.ts
 declare const kind: SourceKind<{
   cli: string;
-  env: "cn-stg" | "cn-pre" | "cn-prd" | "sg-stg" | "sg-pre" | "sg-prd" | "ud-prd" | "br-prd" | "de-prd" | "us-prd" | "xl-stg" | "xl-pre" | "xl-prd" | "dev-stg";
+  env: "cn-prd" | "cn-stg" | "cn-pre" | "sg-stg" | "sg-pre" | "sg-prd" | "ud-prd" | "br-prd" | "de-prd" | "us-prd" | "xl-stg" | "xl-pre" | "xl-prd" | "dev-stg";
   services: {
     appid: string;
     relType: "1" | "2";

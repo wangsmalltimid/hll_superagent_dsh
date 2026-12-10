@@ -35,8 +35,8 @@
 | 集成 | 登录与刷新方式 |
 | --- | --- |
 | QBox 公司模型 | 打开官方 QBox 客户端；本机网关从官方 session 接口读取登录态，并在模型请求中验证。缓存可读取不等于所有上游接口已验真。 |
-| LAPI、Monitor | 使用官方 CLI 的浏览器 SSO 流程和其共享 SDK 存储；同组并发请求只打开一次窗口，完成后重新查询各项状态。 |
-| Lone | 使用 Lone 官方认证流程，优先使用 QBox，其次浏览器；凭据由 Lone 自己验证与保存。 |
+| LAPI、Monitor、Lone | 三个官方 CLI 读同一个 Keychain 条目（服务 `hll-cli`、账户 `sso-token:<env>`），所以只登录一次就同时授权三者；插件对这三个服务只发起一次登录，完成后逐项复查状态。Lone 优先走 QBox，其次浏览器。 |
+| DMS | 通过官方 SSO 登录兑换长期有效的 DMS 账号 Token，存在 `credential.json`，每台机器通常只需一次；插件只在它未就绪时才发起登录，并复用同一个浏览器 SSO 会话。 |
 | DMS | 通过官方 SSO 登录兑换 DMS 业务 Token；不将其他服务的 Cookie 当作 DMS Token。 |
 | 飞书用户 | 使用真实用户 CLI 的 `auth status --json --verify`，允许 CLI 静默刷新。Bot 可用不会被当作用户已登录；缺少独立 OAuth 授权时仍须按所需业务域授权。 |
 | GitLab | 在线检查已配置账号；使用独立 GitLab 凭据，SSO 登录不替换 PAT。 |

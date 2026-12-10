@@ -8,6 +8,13 @@ export const CLI_LABELS: Record<string, string> = {
   'hll-sso': 'HLL SSO', 'qbox-cli': 'QBox CLI', 'lark-cli': '飞书用户授权', 'jaf-cli': 'JAF 调用平台',
 }
 const nativeBrowser = new Set(['lapi-cli', 'lone-cli', 'monitor-cli', 'dms-cli', 'hll-sso'])
+/**
+ * lapi-cli, monitor-cli and lone-cli read the same `hll-cli` Keychain entry
+ * (`sso-token:<env>`), so one browser SSO login authenticates all three.
+ * dms-cli keeps its own long-lived account token and is therefore not in this group.
+ */
+export const SHARED_SSO_CLIS: readonly string[] = ['lapi-cli', 'monitor-cli', 'lone-cli']
+const SHARED_SSO = new Set(SHARED_SSO_CLIS)
 export function cliStatus(result: CompanyCliResult): CompanyServiceStatus {
   const state = !result.available ? 'missing' : result.status === 'authenticated' ? 'ready'
     : result.status === 'unauthenticated' ? 'login_required' : 'error'
@@ -103,9 +110,19 @@ export class CompanyServices {
       // Each official client owns token verification and business-token exchange.
       // The browser can reuse its SSO cookie; DSH never copies one service's token into another.
       const installed = await this.deps.cli.discover()
-      for (const info of installed) {
+      const available = installed.filter(info => info.available && info.supportsLogin)
+      const needsLogin = (id: string) => this.current.services.find(item => item.id === id)?.state !== 'ready'
+      // One Keychain-backed SSO login covers every CLI that reads the shared token;
+      // running their own logins would open the same window once per service.
+      const shared = SHARED_SSO_CLIS.filter(id => available.some(info => info.id === id))
+      if (shared.length > 0 && shared.some(needsLogin)) {
+        const result = await this.deps.cli.openLogin(shared[0] as CompanyCliId).catch(() => undefined)
+        if (result?.status === 'authenticated') for (const id of SHARED_SSO_CLIS) this.rejected.delete(id)
+      }
+      if (this.stopped) return
+      for (const info of available) {
         if (this.stopped) break
-        if (!info.available || !info.supportsLogin) continue
+        if (SHARED_SSO.has(info.id) || !needsLogin(info.id)) continue
         const result = await this.deps.cli.openLogin(info.id).catch(() => undefined)
         if (result?.status === 'authenticated') this.rejected.delete(info.id)
       }
@@ -128,8 +145,9 @@ export class CompanyServices {
     if (this.logins.has('all')) return this.status()
     const known = this.current.services.find(item => item.id === service)
     if (!known?.login) throw new Error('此服务使用独立授权，请按状态说明完成登录')
-    // SDKs share one browser flow. Concurrent buttons and agents never open multiple SSO windows.
-    const group = ['lapi-cli', 'monitor-cli'].includes(service) ? 'company-sso' : service
+    // The Keychain-backed CLIs share one browser flow. Concurrent buttons and agents never
+    // open multiple SSO windows, and logging in one also authorizes its group.
+    const group = SHARED_SSO.has(service) ? 'shared-sso' : service
     if (this.logins.has(group)) return this.status()
     this.current = { ...this.current, phase: 'refreshing' }
     const task = (async () => {
@@ -138,8 +156,8 @@ export class CompanyServices {
         const result = await this.deps.cli.openLogin(service as CompanyCliId)
         if (result.status === 'error' || result.status === 'unsupported' || result.status === 'unauthenticated') throw new Error(result.message)
       }
-      // The shared SDK login only refreshes its group; unrelated authorizations stay independent.
-      if (group === 'company-sso') for (const id of ['lapi-cli', 'monitor-cli']) this.rejected.delete(id)
+      // A shared login authorizes every service reading the same token; unrelated ones stay independent.
+      if (SHARED_SSO.has(service)) for (const id of SHARED_SSO_CLIS) this.rejected.delete(id)
       else this.rejected.delete(service)
     })().catch(() => {
       const services = this.current.services.map(item => item.id === service
