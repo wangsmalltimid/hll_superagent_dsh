@@ -390,7 +390,16 @@ Some generic modules still refer directly to a Source:
 | `src/sources/platform/lone/kind.ts`, `poll.ts`, `read.ts`, `trigger.ts` | The Lone Source kind: the `lone-cli` configuration (including the pasted common namespace and cluster lists that feed its dropdowns) and its admission rows, one polling round of releases, Apollo namespaces and build artifacts against their baselines, its reads, and its senderless Triggers |
 | `src/sources/platform/monitor/kind.ts`, `poll.ts`, `read.ts`, `trigger.ts` | The Monitor Source kind: the `monitor-cli` configuration and its admission rows, one polling round of an alarm window against its baseline, its reads, and its alarm and recovery Triggers |
 | `src/sources/lone-watch.ts`, `monitor-watch.ts` | The plugin entries of the two platform Sources, exported as `./lone-watch` and `./monitor-watch` |
-| `src/client/index.tsx` | The client plugin entry: the sidebar entry, the main panel and the page in DeepSeek Harness's Plugin Manager |
+| `src/company/types.ts` | The public company service states and status snapshots; responses contain no authentication material |
+| `src/company/service.ts` | `CompanyServices`: coalesced status refreshes, serial unified native login, per-service login coordination, meaningful revisions and confirmed authentication failures |
+| `src/company/cli.ts` | Discovers installed company CLIs, probes their official status commands, opens supported native login flows, and keeps unsupported and independent authorization states explicit without exposing raw command output |
+| `src/company/qbox.ts` | `QboxConnection`: validates the local gateway configuration, checks its health and current session, refreshes through its local admin API and opens QBox for company login |
+| `src/company/models.ts` | `CompanyModels`: registers the QBox model providers through DSH settings and credentials, applies the initial default once and reports installation status |
+| `src/company/host.ts` | Installs the independent company service lifecycle, same-origin `/hll-superagent/company` routes and `hll_company_services` tool, and observes company model authentication failures |
+| `src/company/terminal-login.ts` | Opens the official HLL SSO CLI in a private native Terminal login window, observes only its exit status, and bounds cancellation and cleanup without capturing credentials |
+| `src/company/runner.ts` | Relays worker company CLI arguments, output, exit codes and signals; reports confirmed authentication failures to the local company service without replaying the operation |
+| `src/client/index.tsx` | The client plugin entry: the main panel and Plugin Manager page, the independent company services panel and sidebar icon, and the global company login overlay |
+| `src/client/company.tsx`, `company.css` | The company service panel and slot-local native login dialog: one shared status poll, per-revision dismissal, unified and per-service login, refreshing guards, feedback and responsive theme styles |
 | `src/client/app.tsx` | The panel: header, search, glossary, tabs and the page of the current route |
 | `src/client/provider.tsx` | What every page reads from its host: copy, calls, navigation, notices, the state poll, and `restart`, which reads the state quickly while dsh-hll-superagent restarts |
 | `src/client/api.ts` | Calls and polls of the management API, typed by `src/app/api.ts`, and the Decision filters of the Eval status |
@@ -459,7 +468,14 @@ Some generic modules still refer directly to a Source:
 | `tests/model-surface.spec.ts` | Everything models read: tools, prompts, skills and inputs, checked against the tool schemas, the execution environment and the glossary, within a size budget per role |
 | `tests/deployment.spec.ts`, `tests/environment.spec.ts`, `tests/index.spec.ts` | The plugin configuration and setup, the agent's process environment, the plugin entry |
 | `tests/service-script.spec.ts` | `scripts/dsh-hll-superagent` against fake `ps`, `tmux` and `dsh` |
-| `tests/client.spec.tsx`, `tests/navigation.spec.ts`, `tests/controls.spec.tsx` | The client plugin's registration and polling, Session navigation and route memory, the local controls, and the panel's imports, which have no cycle |
+| `tests/company-cli.spec.ts` | Installed CLI discovery, explicit online identity verification, supported native login, independent authorization boundaries and sanitization of command failures |
+| `tests/company-terminal.spec.ts` | Native SSO login script quoting, private file permissions, exit status, cancellation, timeout, platform restrictions and cleanup |
+| `tests/company-models.spec.ts` | Company provider registration, preserving unrelated providers and user defaults, singleflight installation, credential isolation and shutdown boundaries |
+| `tests/company-qbox.spec.ts` | Local QBox URL and key validation, current session checks, redirect refusal, bounded requests and authenticated local refresh |
+| `tests/company-service.spec.ts` | Coalesced refreshes, native login coordination and serial unified login, retained authentication failures, meaningful revisions and shutdown |
+| `tests/company-runner.spec.ts` | Worker CLI argument and exit-code preservation, authentication-only notification, no replay, trailing output, signal forwarding and listener cleanup |
+| `tests/company-ui.spec.tsx` | Shared polling, slot-local native dialog and revision dismissal, focus restoration, unified and per-service login requests, refreshing guards, errors, empty states and long content |
+| `tests/client.spec.tsx`, `tests/navigation.spec.ts`, `tests/controls.spec.tsx` | The client plugin's main and company slots, distinct sidebar icons and labels, polling, Session navigation and route memory, the local controls, and the panel's imports, which have no cycle |
 | `tests/panel-overview.spec.tsx`, `panel-source.spec.tsx`, `panel-trigger.spec.tsx`, `panel-eval.spec.tsx`, `panel-execution.spec.tsx` | Each page of the panel, against a fake management API answered by route |
 | `tests/panel-settings.spec.tsx`, `panel-prompts.spec.tsx`, `panel-deployment.spec.tsx`, `panel-panel.spec.tsx` | The settings groups, drafts and history, the prompts, the Deployment page, and the panel's search, glossary and route memory |
 | `tests/draft.spec.ts`, `tests/prompt-config.spec.ts`, `tests/markdown.spec.ts`, `tests/marks.spec.ts` | Draft states, merges and the save bar's line; the prompt configuration by section and the line diff; the Markdown subset and its links; the mark of every state the views classify |

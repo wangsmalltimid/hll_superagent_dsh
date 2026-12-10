@@ -65,7 +65,8 @@ export class Commands {
    * @param resolved - returns the resolved deployment setup, or throws while setup is still pending.
    * @param environment - variables overriding `process.env` for every command (such as isolated git settings).
    */
-  constructor(private readonly resolved: () => Deployment, private readonly environment: Record<string, string | undefined>, private readonly signal: AbortSignal) {}
+  constructor(private readonly resolved: () => Deployment, private readonly environment: Record<string, string | undefined>, private readonly signal: AbortSignal,
+    private readonly authFailure?: (program: string, error: Error) => void) {}
   get deployment(): Deployment { return this.resolved() }
   /** The GitHub repository that `api` and `pages` are restricted to. @throws when the deployment has no GitHub account. */
   get repository(): string {
@@ -73,7 +74,7 @@ export class Commands {
     // A GitHub account comes with its repository.
     return this.deployment.repository!
   }
-  withSignal(signal?: AbortSignal): Commands { return signal ? new Commands(this.resolved, this.environment, AbortSignal.any([this.signal, signal])) : this }
+  withSignal(signal?: AbortSignal): Commands { return signal ? new Commands(this.resolved, this.environment, AbortSignal.any([this.signal, signal]), this.authFailure) : this }
   /**
    * Runs `program` and returns its output; `stdin` is the text it reads on standard input, which stays open and unused without it.
    * `env` adds variables for this command alone, such as a value that must not show in the process list as an argument would.
@@ -89,7 +90,11 @@ export class Commands {
       }
       const { stdout } = await pending
       return stdout
-    } catch (error) { throw commandError(error, program) }
+    } catch (error) {
+      const failure = commandError(error, program)
+      this.authFailure?.(program, failure)
+      throw failure
+    }
   }
   /** Runs the agent's GitHub CLI and parses its JSON output; callers should prefer `api`, which is restricted to the configured repository and validates output. */
   async gh<T>(args: string[]): Promise<T> { return JSON.parse(await this.run(githubOf(this.deployment).cli, args)) as T }

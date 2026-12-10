@@ -50,14 +50,34 @@ const serve = () => vi.stubGlobal('fetch', vi.fn(async (url: string) => {
 }))
 afterEach(() => { vi.unstubAllGlobals() })
 
-it('registers a localized main panel, sidebar entry and Plugin Manager row page, and no settings section', () => {
+it('registers the main and company panels, their sidebar entries, a global company overlay and the Plugin Manager page', () => {
   const { entries, dictionaries, main, nav } = fixture([])
-  expect(entries.map(entry => entry.options.name)).toEqual(['main', 'sidebar.panellist', 'plugins.row.config'])
-  expect(entries[2]!.options).toMatchObject({ key: 'dsh-hll-superagent#dsh-hll-superagent', locale: 'dshHllSuperagent' })
+  expect(entries.map(entry => entry.options.name)).toEqual(['main', 'sidebar.panellist', 'shell.overlay', 'main', 'sidebar.panellist', 'plugins.row.config'])
+  expect(entries.find(entry => entry.options.name === 'plugins.row.config')!.options)
+    .toMatchObject({ key: 'dsh-hll-superagent#dsh-hll-superagent', locale: 'dshHllSuperagent' })
+  expect(entries.find(entry => entry.options.name === 'shell.overlay')!.options).toMatchObject({ id: 'hll-company-auth' })
+  expect(entries.find(entry => entry.options.key === 'hll-company-services')!.options).toMatchObject({ name: 'main' })
+  const companyNav = entries.find(entry => entry.options.id === 'hll-company-services')!
+  expect(companyNav.options).toMatchObject({ name: 'sidebar.panellist', order: 11 })
+  expect(companyNav.options.label?.()).toBe('公司服务')
   expect(Object.keys(dictionaries)).toEqual(['dshHllSuperagent'])
   expect(main.options).toMatchObject({ key: 'dsh-hll-superagent', locale: 'dshHllSuperagent' })
   expect(nav.options).toMatchObject({ id: 'dsh-hll-superagent', order: 10, locale: 'dshHllSuperagent' })
   expect(nav.options.label?.()).toBe('HLL Superagent')
+})
+
+it('gives the company sidebar a distinct icon and respects the host icon size', async () => {
+  const { entries, nav } = fixture([])
+  const companyNav = entries.find(entry => entry.options.id === 'hll-company-services')!
+  const mainIcon = await render(nav, { size: 24 })
+  const companyIcon = await render(companyNav, { size: 24 })
+  try {
+    const svg = companyIcon.container.querySelector('svg')!
+    expect(svg.getAttribute('width')).toBe('24')
+    expect(svg.getAttribute('height')).toBe('24')
+    expect(svg.getAttribute('aria-hidden')).toBe('true')
+    expect(svg.innerHTML).not.toBe(mainIcon.container.querySelector('svg')!.innerHTML)
+  } finally { mainIcon.dispose(); companyIcon.dispose() }
 })
 
 it('opens a listed Session through the workspace from the main panel', async () => {

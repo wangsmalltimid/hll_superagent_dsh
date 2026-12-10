@@ -1,35 +1,18 @@
-# Machine configuration for the `superagent` profile.
-# Copy to ~/.dsh/profiles/superagent/cordis.patch.yml before running install.sh,
-# then adjust the port and the model provider to this machine.
+# Optional machine overrides for the `superagent` profile.
+# install.sh creates the base/Web composition and preserves existing overrides.
+# Copy this only for a NEW profile, or merge selected rows into an existing file.
+# Do not replace an existing profile's settings with this example.
 - id: webserver
   config:
     host: 127.0.0.1
     port: 3082
 
-# Welcome notice version; a newer value shows the notice again.
-- id: ui-settings-general
-  name: "@deepseek-ai/dsh-client-ui-settings-general"
-  config:
-    welcomeNoticeVersion: 2026-09-28.1
-
-# Model provider example. Replace the placeholder with the deployment's own
-# provider, or configure it in Settings > Models after the first start.
-# - id: llm-pi-ai
-#   name: "@deepseek-ai/dsh-llm-pi-ai"
-#   config:
-#     providers:
-#       default:
-#         displayName: Default
-#         apiKeyEnv: DEEPSEEK_API_KEY
-#         api: openai-responses
-#         baseURL: https://api.example.com/v1
-#         models:
-#           - id: default-chat
-#             name: default-chat
-
-# Default model of new Sessions; remove to let the UI choose.
-# - id: agent-default-model
-#   config:
-#     model:
-#       provider: default
-#       model: default-chat
+# Company authentication endpoints require the exact loopback host 127.0.0.1.
+# The Web app prints the actual URL if another port is configured.
+# No API keys belong here. With official QBox and the local QBox API gateway
+# installed/running, Company services registers the seven company models through
+# DSH's settings/credential services automatically. The first successful setup
+# selects hll-qbox / gpt-6.1-sol for new Sessions; later user selections are kept.
+# Existing Sessions retain their own selected model.
+# Gateway configuration: ~/.config/qbox-api/config.json (managed outside this repo).
+# Complete authentication in the official company window when prompted.

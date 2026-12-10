@@ -10,6 +10,7 @@ import type { SubprocessOutputReader, SubprocessRuntime } from '@deepseek-ai/dsh
 import type { Deployment, GitlabAccount } from '../deployment.ts'
 import { SetupError } from '../setup.ts'
 import { CliError } from './commands.ts'
+import { createCompanyCliAdapter } from '../company/cli.ts'
 
 const MARKER = '# Written by dsh-hll-superagent on every start; edits are lost.'
 /** Markers of files written under the project's earlier names (`dsh-tag`, `dsh-go`, `dsh-freelancer`), which `dsh-hll-superagent` owns and replaces too. */
@@ -99,7 +100,7 @@ function gitlabSections({ origin, cli, webUrl, project, sshRoot }: GitlabAccount
  * address forms are sent to `github.invalid` when pushed. A GitLab account gets a credential helper for its instance and the rewrite of
  * its SSH addresses, and `glab` fails without one. The file shuts out the operator's own configuration in every case.
  */
-export async function writeEnvironment(deployment: Pick<Deployment, 'stateDir' | 'repository' | 'github' | 'gitlab' | 'feishu'>, blockedCommands: readonly string[]): Promise<void> {
+export async function writeEnvironment(deployment: Pick<Deployment, 'stateDir' | 'repository' | 'github' | 'gitlab' | 'feishu'>, blockedCommands: readonly string[], company?: { origin: string; runner: string }): Promise<void> {
   const { stateDir, repository, github, gitlab, feishu } = deployment
   const dir = workerBin(stateDir)
   await mkdir(dir, { recursive: true })
@@ -123,6 +124,13 @@ export async function writeEnvironment(deployment: Pick<Deployment, 'stateDir' |
   await shim('gh', github ? run(github.cli) : fail('gh is unavailable: this installation has no GitHub account.'))
   await shim('glab', gitlab ? run(gitlab.cli) : fail('glab is unavailable: this installation has no GitLab account.'))
   await shim('lark-cli', feishu ? run(feishu.cli) : fail('lark-cli is unavailable: this installation has no Feishu bot.'))
+  if (company) {
+    const supported = new Set(['lapi-cli', 'lone-cli', 'monitor-cli', 'dms-cli'])
+    for (const cli of await createCompanyCliAdapter().discover()) {
+      if (!cli.available || !cli.path || !supported.has(cli.id)) continue
+      await shim(cli.id, `${withoutShims}\nexec ${shellQuote(process.execPath)} ${shellQuote(company.runner)} ${shellQuote(company.origin)} ${shellQuote(cli.id)} ${shellQuote(cli.path)} "$@"`)
+    }
+  }
   const alternative = github ? `; use gh, which acts as ${github.login}` : gitlab ? `; use glab, which acts as ${gitlab.login}` : ''
   for (const name of new Set(blockedCommands.filter(name => !WORKER_COMMANDS.includes(name)))) {
     await shim(name, fail(`${name} is blocked in this installation${alternative}.`))

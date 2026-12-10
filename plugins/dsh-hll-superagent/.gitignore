@@ -1,5 +1,5 @@
 node_modules/
-lib/
+# Deployment checkout includes prebuilt lib/ so installation needs no dev toolchain.
 .artifacts/
 .env
 coverage/

@@ -5,3 +5,9 @@ node_modules/
 __pycache__/
 *-state/
 .cache/
+# Machine-specific credentials and login state must never be distributed.
+.env
+.env.*
+!.env.example
+.credentials.yaml
+api-key

@@ -1,0 +1,37 @@
+.hll-company { box-sizing: border-box; min-width: 0; color: var(--dsw-alias-label-primary); font: inherit; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.hll-company *, .hll-company *::before, .hll-company *::after { box-sizing: border-box; }
+.hll-company-panel { height: 100%; overflow: auto; padding: 28px clamp(16px, 4vw, 48px) 48px; container-type: inline-size; }
+.hll-company-column { display: flex; flex-direction: column; gap: 24px; max-width: 960px; margin-inline: auto; min-width: 0; }
+.hll-company-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.hll-company-header > div:not(.hll-company-actions) { flex: 1 1 260px; min-width: 0; }
+.hll-company-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
+.hll-company h1 { margin: 0 0 8px; font-size: 20px; line-height: 28px; font-weight: 500; }
+.hll-company h2 { margin: 0; font-size: 17px; line-height: 24px; font-weight: 500; }
+.hll-company p { margin: 0; }
+.hll-company-header p, .hll-company-hint { font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
+.hll-company-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; color: var(--dsw-alias-label-tertiary); font-size: 12px; }
+.hll-company-services { display: flex; flex-direction: column; list-style: none; margin: 0; padding: 0; min-width: 0; }
+.hll-company-service { display: flex; align-items: flex-start; gap: 12px 24px; flex-wrap: wrap; padding-block: 20px; border-bottom: 0.5px solid var(--dsw-alias-border-l3); min-width: 0; }
+.hll-company-service:first-child { padding-top: 0; }
+.hll-company-service-main { flex: 1 1 220px; min-width: 0; }
+.hll-company-service-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.hll-company-service h3 { margin: 0; font-size: 14px; line-height: 22px; font-weight: 500; min-width: 0; }
+.hll-company-service p { font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); white-space: pre-line; }
+.hll-company-error { display: flex; flex-direction: column; gap: 4px; color: var(--dsw-alias-state-error-primary); font-size: 13px; line-height: 20px; }
+.hll-company .dt-btn { max-width: 100%; white-space: normal; height: auto; min-height: 36px; padding-block: 6px; overflow-wrap: anywhere; }
+.hll-company .dt-btn-icon { flex: none; }
+.hll-company .dt-tag { max-width: 100%; white-space: normal; }
+.hll-company-dialog { width: min(640px, calc(100vw - 32px)); max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); margin: auto; padding: 24px; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: 16px; background: var(--dsw-alias-bg-layer-2); box-shadow: var(--dsw-elevation-prominent); overflow: auto; }
+.hll-company-dialog::backdrop { background: var(--dsw-alias-mask, rgb(0 0 0 / 40%)); }
+.hll-company-dialog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 8px; }
+.hll-company-dialog-head h2 { flex: 1; min-width: 0; }
+.hll-company-dialog-head .dt-btn { flex: none; width: 36px; padding: 0; }
+.hll-company-dialog-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; margin-block: 24px; }
+.hll-company-dialog-footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.hll-company-dialog:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -4px; }
+@media (max-width: 480px) {
+  .hll-company-dialog { padding: 16px; }
+  .hll-company .dt-btn { min-height: 44px; }
+  .hll-company-service { gap: 12px; }
+  .hll-company-service-main { flex-basis: 100%; }
+}

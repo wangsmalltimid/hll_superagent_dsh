@@ -1,6 +1,6 @@
 # HLL Superagent for DSH
 
-HLL Superagent 的 DSH（DeepSeek Harness）部署仓库：包含两个外置插件、当前使用的 DSH 版本包、依赖锁定清单和一键安装脚本。
+HLL Superagent 的 DSH（DeepSeek Harness）部署仓库：两个外置 bundle 默认提供三个侧栏入口——**HLL Superagent、Product agents（Agent 状态）、公司服务**。公司服务及全局登录提示属于 Superagent bundle，不需要安装第三个外置包。仓库包含固定 DSH 版本、一键安装和启动脚本。
 
 ## 仓库内容
 
@@ -14,7 +14,9 @@ deps/
   dsh-package.json               # DSH 的依赖声明快照
 profile/
   cordis.patch.yml.example       # profile 机器配置示例（端口、模型等）
-install.sh                       # 一键安装
+install.sh                       # 一键安装（不重置已有 profile）
+start.sh                         # 默认启动同一公司 profile 并打开浏览器
+tests/test_deployment.py         # 临时目录与模拟 CLI 的部署测试
 ATTRIBUTION.md                   # 上游项目与 MIT 许可声明
 ```
 
@@ -23,8 +25,9 @@ ATTRIBUTION.md                   # 上游项目与 MIT 许可声明
 ## 环境要求
 
 - macOS 或 Linux
-- Node.js `>= 22.19`（推荐 24）
-- npm（安装 DSH 与插件依赖）
+- Node.js `>= 24.9.0`（DSH 0.2.2-rc.5 的要求）
+- npm（首次安装 DSH）与 pnpm（`dsh plugin add` 使用的包管理器）
+- 公司模型：已安装并运行的官方 QBox 客户端和本机 QBox API 网关，网关配置位于 `~/.config/qbox-api/config.json`；本仓库不安装或启动这个独立网关
 - 平台来源所需的 CLI（按需）：`glab`、`lark-cli`、`lone-cli`、`monitor-cli`
 
 ## 一键安装
@@ -32,23 +35,33 @@ ATTRIBUTION.md                   # 上游项目与 MIT 许可声明
 ```bash
 git clone https://github.com/wangsmalltimid/hll_superagent_dsh.git
 cd hll_superagent_dsh
-./install.sh                 # 默认 profile：superagent
-# 或指定：PROFILE=web ./install.sh
+./install.sh                 # 默认公司 profile：superagent
+./start.sh                   # 同一 profile，默认自动打开浏览器
+# 或指定（安装和启动须使用同一 PROFILE / DSH_HOME）：
+# PROFILE=web ./install.sh
+# PROFILE=web ./start.sh
+# 无桌面环境：./start.sh --no-open
 ```
 
 脚本会：
 
-1. 若系统里没有 `dsh`，用仓库里的 tarball 全局安装 DSH 0.2.2-rc.5；
-2. 把两个插件复制到 `~/.dsh/plugins/`，并将 HLL Superagent 的数据目录改成本机的 `~/.dsh/state/hll-superagent`；
-3. 通过 `dsh plugin --profile <profile> add` 把两个插件挂载到 profile（插件自带的 bundle patch 会自动注册来源与预设）；
-4. 提示启动命令：`dsh --profile superagent --no-open`，浏览器打开它输出的 `http://127.0.0.1:3082`。
+1. 校验 Node 与发布产物。若没有 `dsh`，用仓库 tarball 全局安装 DSH 0.2.2-rc.5；已有其他版本则明确报错，不擅自替换全局安装。
+2. **先挂载官方 Web bundle**，让新的自定义 profile 同时具备 base 和 Web/UI/模型设置服务；只添加外置插件的新 profile 默认只有 base，不足以运行此界面。
+3. 把两个插件复制到 `~/.dsh/plugins/` 下新的独立目录，挂载到同一个 profile，并在副本中设置本机状态目录。不删除旧插件目录，不重建 profile，不覆盖已有机器设置。
+4. 执行 `./start.sh` 打开浏览器。以启动器输出的实际 URL 为准；默认端口为 3082。
 
-需要自定义端口或模型时，先复制示例配置：
+### 公司服务与自动模型接入
+
+浏览器全局公司服务组件读取状态后，会自动通过 DSH 的设置与凭据服务接入七个公司模型；首次成功接入为新会话选择 `hll-qbox / gpt-6.1-sol`，已有会话和之后修改的默认模型保留。**不需要手动在 DSH「模型设置」填写提供方或 API Key。**
+
+这不等于干净机器无需 QBox 准备：必须先安装并运行官方 QBox 与独立本机 QBox API 网关（不在本仓库中），且提供有效的 `~/.config/qbox-api/config.json`。未安装、服务不可达或登录失效会在「公司服务」显示；公司登录由本人在官方窗口完成。飞书 OAuth 与 GitLab PAT 仍是独立授权，不能由公司 SSO 替代。
+
+自定义端口时可参考 `profile/cordis.patch.yml.example`，只把需要的行合并到 `~/.dsh/profiles/<profile>/cordis.patch.yml`，不要覆盖已有文件。公司认证管理要求 `webserver.host: 127.0.0.1`。安装与启动均支持 `PROFILE`、`DSH_HOME`；安装另支持 `PLUGIN_HOME`、`STATE_DIR`。重复安装保留旧副本以便恢复，可能增加磁盘占用。发布产物缺失时安装立即失败，不安装开发依赖或临时构建。
+
+部署脚本的无副作用测试（使用临时目录和模拟 CLI）：
 
 ```bash
-mkdir -p ~/.dsh/profiles/superagent
-cp profile/cordis.patch.yml.example ~/.dsh/profiles/superagent/cordis.patch.yml
-# 按需修改 webserver 端口与模型配置，再执行 install.sh
+python3 -m unittest discover -s tests -p 'test_deployment.py' -v
 ```
 
 ## 两个插件
@@ -95,9 +108,9 @@ cp profile/cordis.patch.yml.example ~/.dsh/profiles/superagent/cordis.patch.yml
 
 ## 依赖与可复现性
 
-- DSH：仓库内 `vendor/deepseek-ai-dsh-0.2.2-rc.5.tgz` 与 `deps/dsh-package.json` 锁定版本；它的依赖由 npm 在安装时按该包的声明解析。
-- 插件：两个插件目录内的 `package-lock.json` 锁定依赖版本；安装插件时由 pnpm 按该清单安装到 profile。
-- 不含体积巨大的 `node_modules`（DSH 约 1.3GB），需要时由上面的锁定文件还原。
+- DSH：仓库内 `vendor/deepseek-ai-dsh-0.2.2-rc.5.tgz` 固定 CLI 包本体版本，`deps/dsh-package.json` 是其声明快照；tarball 包含 CLI 的 `src/`、`lib/`、文档，但不包含完整 `node_modules` 或 DSH monorepo。npm 仍会解析声明中的依赖范围，因此这不是完整离线依赖锁定。
+- 插件：目录内的 `package-lock.json` 用于 `npm ci` 开发验证；部署通过 `dsh plugin add` 使用 pnpm 在 profile 中解析运行依赖，不能声称 pnpm 自动使用 npm lockfile 实现逐字节复现。
+- 不提交体积巨大的 `node_modules`（当前 DSH 安装约 1.3GB）；运行依赖由 npm/pnpm 按包声明在安装时解析，并非完整离线镜像或完整依赖锁定。
 
 在插件目录内安装开发依赖后可运行测试：
 
